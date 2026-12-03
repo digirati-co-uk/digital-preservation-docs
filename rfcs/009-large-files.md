@@ -13,7 +13,11 @@ its results are at the end of that section. The multipart copy in section 3 is b
 ([#512](https://github.com/digirati-co-uk/digital-preservation/pull/512)), and so is the first half
 of change 1, ignoring a composite checksum
 ([#524](https://github.com/digirati-co-uk/digital-preservation/pull/524)). The declared digest in
-S3 metadata, decisions B and C, and section 3a are not built yet. The work is tracked in
+S3 metadata (the rest of change 1), decision B and decision C are in review:
+[#527](https://github.com/digirati-co-uk/digital-preservation/pull/527),
+[#528](https://github.com/digirati-co-uk/digital-preservation/pull/528) and
+[#529](https://github.com/digirati-co-uk/digital-preservation/pull/529). Section 3a waits on
+the largest deposit Leeds expects a caller to send. The work is tracked in
 [#492](https://github.com/digirati-co-uk/digital-preservation/issues/492).
 
 ## The situation
