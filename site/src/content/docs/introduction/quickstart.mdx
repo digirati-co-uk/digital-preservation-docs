@@ -90,6 +90,7 @@ For content that arrives as a pile of files with nothing describing it. The plat
 
 ```python
 import requests, boto3, time
+from boto3.s3.transfer import TransferConfig
 
 API    = "https://preservation-api.example"
 WHOAMI = "my-integration"          # sent as X-Client-Identity; recorded as who did what
@@ -111,10 +112,13 @@ deposit = requests.post(f"{API}/deposits", headers=H, json={
 slug = deposit["id"].rsplit("/", 1)[-1]
 
 # 2. Put your files in it. Ask S3 for a SHA256 as you go, so the platform has a digest.
+#    S3 keeps a whole-file SHA256 only for a one-part upload, and boto3 splits files over
+#    8 MB into parts by default, so raise that threshold (S3's limit for one part is 5 GB).
 bucket, prefix = deposit["files"][5:].split("/", 1)
 boto3.client("s3").upload_file(
     "page-001.tif", bucket, f"{prefix}objects/page-001.tif",
-    ExtraArgs={"ChecksumAlgorithm": "SHA256"})
+    ExtraArgs={"ChecksumAlgorithm": "SHA256"},
+    Config=TransferConfig(multipart_threshold=5 * 1024**3))
 
 # 3. Tell the API to look at S3 again, then put the files into the METS.
 requests.get(f"{API}/deposits/{slug}/filesystem", headers=H, params={"refresh": "true"})
