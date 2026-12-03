@@ -43,3 +43,21 @@ The following are some areas we may want to investigate as we approach productio
 * Consume [Prometheus metrics](https://wiki.lyrasis.org/display/FEDORA6x/Metrics) from Fedora, again AWS have a managed service for this should we need it. Could be handy for figuring out scaling and performance.
 * Scaling. Vertical scaling seems to be the common approach for Fedora. If horizontal scaling we could investigate sticky sessions or single write/multi read nodes. See [Fedora Slack](https://fedora-project.slack.com/archives/C8B5TSR4J/p1725379974486389) discussion related to this. 
   * Some users are running Fedora in very heavy-duty configs (e.g. a cluster of [8 x 32vCPU/64GB RAM machines](https://fedora-project.slack.com/archives/C8B5TSR4J/p1714134170838719)) and we're currently not sure why this is required. We will need to find out with load testing.
+
+## Decisions from RFC 010
+
+Decisions taken while carrying out [RFC 010](https://github.com/digirati-co-uk/digital-preservation-docs/blob/rfc/010-fedora-transaction-improvements/rfcs/010-fedora-transaction-improvements.md) (the [Fedora epic, #439](https://github.com/digirati-co-uk/digital-preservation/issues/439)), one per section, each linked to the issue where it was decided ([#463](https://github.com/digirati-co-uk/digital-preservation/issues/463)).
+
+### Nothing watches a commit while it runs (T13)
+
+**Decided:** 3 December 2026, in [#451](https://github.com/digirati-co-uk/digital-preservation/issues/451): proposed by Brian and agreed in Tom's review of the code, [digital-preservation#521](https://github.com/digirati-co-uk/digital-preservation/pull/521).
+
+The importer keeps a Fedora transaction alive with a `POST` every minute while it adds files, because Fedora expires a transaction it hasn't heard from for 3 minutes. That keep-alive stays.
+
+Once the commit `PUT` is sent, nothing else is sent for that transaction until the `PUT` returns. The importer used to poll the transaction every 30 minutes during the commit, and cancel the `PUT` if Fedora said the transaction was gone. That poll was removed because:
+
+* **It could only act after the commit had finished.** Fedora answers 404 or 410 for a transaction only once its commit is over, and by then the `PUT` has its own answer.
+* **Its own request was not a quick check.** Past the 3-minute expiry, a `GET` on a committing transaction blocks until the commit ends: a second long request on the same network path as the commit.
+* **What it guarded against is handled anyway.** A commit that runs past the load balancer's 4,000-second idle cap gets a 504, and a dead connection is found by TCP keepalive (120 s / 30 s / 5 probes). In both cases the importer waits for the transaction to finish, then checks the Archival Group's version in S3 and in Fedora before reporting success or failure ([#383](https://github.com/digirati-co-uk/digital-preservation/issues/383), [#459](https://github.com/digirati-co-uk/digital-preservation/issues/459)).
+
+The alternative, keeping the poll, was rejected: the fresh 4,000-second window of its own request bought nothing that the 504 handling doesn't already cover.
