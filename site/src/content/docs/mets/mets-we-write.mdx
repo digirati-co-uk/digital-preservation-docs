@@ -326,6 +326,7 @@ Element by element:
 | Element | Meaning | Written when |
 |---|---|---|
 | `premis:fixity` | SHA256 digest, algorithm always written as `SHA256` | On upload (client-supplied digest) and verified/updated by tools |
+| `premis:fixity/premis:messageDigestOriginator` | Which digests the file had when it was added, grouped as declared (from the depositor: a supplied METS, a BagIt manifest, `sha256` S3 metadata) and observed (S3 on upload, the pipeline), for example `declared: BagIt; observed: S3, Brunnhilde`. Omitted when nothing is known about where the digest came from | When the file is added to the METS; kept while the digest is unchanged |
 | `premis:size` | Size in bytes | On upload |
 | `premis:format` | PRONOM identification: human-readable `formatName` plus `formatRegistry` PRONOM / key (`fmt/353`) | When Siegfried (via Brunnhilde) has identified the format |
 | `premis:originalName` | The file's deposit-relative path | Always |
