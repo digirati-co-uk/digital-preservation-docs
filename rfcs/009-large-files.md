@@ -8,6 +8,10 @@ later.
 The three decisions it asked for were made on 23 November 2026, and are recorded where they arise:
 A in section 1, B in section 2 and C in section 4.
 
+Amended on 3 December 2026, after the first build and the 10 GB validation on dev: a declared
+digest must agree with S3's own whole-object SHA-256 when an object has both (section 1), and
+section 3 records how the copy's label was built.
+
 ## The situation
 
 A depositor has a deposit with three 10 GB files in it, and some much smaller ones. The small files
@@ -84,13 +88,21 @@ Two concrete changes follow:
   object's checksum type and ignores a composite SHA-256, instead of trying to read it as a file
   digest.
 - **A declared digest can travel with the object**, as S3 user metadata written when the upload
-  starts, for example `x-amz-meta-sha256`. The deposit reader treats it as the file's deposit
-  digest when the object has no whole-object SHA-256. S3 does not verify user metadata, and does
-  not need to: it is a declaration, which the pipeline's observed hash then corroborates, and which
-  Fedora checks once more against the bytes at import.
+  starts: `x-amz-meta-sha256`. The deposit reader treats it as the file's deposit digest when the
+  object has no whole-object SHA-256. S3 does not verify user metadata, and does not need to: it is
+  a declaration, which the pipeline's observed hash then corroborates, and which Fedora checks once
+  more against the bytes at import.
+- **When the object has both, they must agree** (amended 3 December 2026). An object can carry a
+  whole-object SHA-256 from S3 and a declared one in its metadata: a single-part upload made with
+  both `--checksum-algorithm SHA256` and `--metadata sha256=<hex>`, for example. The deposit reader
+  keeps both. If they differ, the file that reached S3 is not the file the depositor declared, and
+  the deposit stops at the diff with a message naming the file and both digests. The first version
+  of this RFC had the reader use S3's digest and ignore the declaration, which hid the one
+  disagreement most worth seeing.
 
-Every SHA-256 the platform holds about a file still has to agree. A declared digest that the
-pipeline contradicts stops the deposit at the diff, exactly as a mismatch does today.
+Every SHA-256 the platform holds about a file has to agree, with no exceptions. A declared digest
+that S3's own digest or the pipeline contradicts stops the deposit at the diff, exactly as a
+mismatch does today.
 
 **Decision A: metadata** (decided 23 November 2026). The alternative was an object tag. Metadata
 can only be set when the object is written. A tag can be added afterwards without rewriting the
@@ -142,8 +154,17 @@ no whole-file SHA-256, so verification has to change. The proposal, for both:
 
 - copy with a multipart copy;
 - then verify by streaming the copy and hashing it, comparing against the OCFL inventory's digest;
-- write the result to the copy as its declared digest (change 1). An exported deposit's files then
-  carry a usable digest when the deposit comes back for a new version.
+- label the copy with its digest, as `x-amz-meta-sha256` (change 1). An exported deposit's files
+  then carry a usable digest when the deposit comes back for a new version.
+
+As built (3 December 2026), the label is written first and checked afterwards, because S3 metadata
+can only be set as an object is written:
+
+- the copy is written with the expected digest, and with `x-amz-meta-sha256-source:
+  platform-verified-copy` beside it, which marks the label as the platform's own and not a
+  depositor's declaration;
+- the read-back then confirms it. A copy that reads back with a different digest is deleted, for
+  an export as for a download, so no file is left labelled with a digest it does not have.
 
 Re-reading 10 GB costs time. It is only needed above 5 GB, where it is the only check available.
 For a download it adds to the wait before the link is ready, which RFC 011 already allows for: the
