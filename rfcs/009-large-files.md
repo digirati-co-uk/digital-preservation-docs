@@ -8,6 +8,14 @@ later.
 The three decisions it asked for were made on 23 November 2026, and are recorded where they arise:
 A in section 1, B in section 2 and C in section 4.
 
+**Progress (3 December 2026):** the validation in section 5 was done on dev with a 10 GB file, and
+its results are at the end of that section. The multipart copy in section 3 is built
+([#512](https://github.com/digirati-co-uk/digital-preservation/pull/512)), and so is the first half
+of change 1, ignoring a composite checksum
+([#524](https://github.com/digirati-co-uk/digital-preservation/pull/524)). The declared digest in
+S3 metadata, decisions B and C, and section 3a are not built yet. The work is tracked in
+[#492](https://github.com/digirati-co-uk/digital-preservation/issues/492).
+
 ## The situation
 
 A depositor has a deposit with three 10 GB files in it, and some much smaller ones. The small files
@@ -223,6 +231,31 @@ Before this is offered to depositors, one 10 GB file goes through every step on 
    a single file of this size.
 5. Export of the preserved file, then a new version built from that export.
 6. Download of the preserved file (RFC 011).
+
+#### Results on dev (3 December 2026)
+
+One 10 GiB file of random data went through every step, on dev's `main` with the multipart copy
+([#512](https://github.com/digirati-co-uk/digital-preservation/pull/512)) in place. The full record
+is on [#492](https://github.com/digirati-co-uk/digital-preservation/issues/492#issuecomment-7376566559).
+
+| Step | Result |
+|---|---|
+| 1. BagIt variant, today's code | **Works, with no new code.** A plain `aws s3 cp` gave the object a full-object CRC64 and no SHA-256; Add to METS took the digest from `manifest-sha256.txt` |
+| 2. Declared digest in metadata | Not tested: change 1's second half is not built |
+| 3. Pipeline | About 2 minutes 16 seconds for the 10 GB file (Siegfried at about 80 MB/s through the mount). Siegfried's SHA-256 agreed with the manifest. The virus scan recorded **Not scanned**, as expected |
+| 4. Import | The `PUT` to Fedora took 161 seconds (about 67 MB/s), the commit 44 seconds. Reading the stored object back found every byte matching its inventory |
+| 5. Export, then a new version | A 20-part multipart copy plus the read-back check: 5 minutes 17 seconds. The diff from the exported deposit was empty |
+| 6. Download | Multipart copy plus read-back: 5 minutes 31 seconds, well inside the copy timeout |
+
+So the import needed no change at this size. A single large file commits quickly: the commit's
+cost is per file, not per byte.
+
+**The one break** was the one this RFC predicted in "Reading the deposit", and it was not limited to
+large files. Any file uploaded in parts with a SHA-256 checksum, which the AWS CLI and SDKs do
+above 8 MB, gets a `COMPOSITE` checksum such as `…W3M=-3`. The deposit reader failed to decode it,
+and the failure made the **whole deposit** unreadable. Ignoring a composite checksum
+([#524](https://github.com/digirati-co-uk/digital-preservation/pull/524), change 1's first half)
+fixed it, and was tested on dev the same day.
 
 ## Not in this RFC
 

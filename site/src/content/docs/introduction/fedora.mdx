@@ -56,7 +56,7 @@ Fedora will store a file it has never been given an expected checksum for, recor
 URI you chose to put it at. The platform will not. Before an Import Job reaches Fedora it must supply, for every
 Binary: 
 
- - a SHA-256 digest, which the platform checks against the checksum S3 recorded on upload, hands to Fedora so that Fedora verifies the bytes it received, and compares with what Fedora then recorded;
+ - a SHA-256 digest, which the platform checks against the checksum S3 recorded on upload (when S3 has a SHA-256 of the whole file), hands to Fedora so that Fedora verifies the bytes it received, and compares with what Fedora then recorded;
  - a content type;
  - a URI-safe slug and the original name, so that "my notes.doc" survives as a name without becoming a path.
 
