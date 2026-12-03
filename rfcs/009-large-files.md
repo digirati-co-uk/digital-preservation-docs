@@ -13,12 +13,19 @@ its results are at the end of that section. The multipart copy in section 3 is b
 ([#512](https://github.com/digirati-co-uk/digital-preservation/pull/512)), and so is the first half
 of change 1, ignoring a composite checksum
 ([#524](https://github.com/digirati-co-uk/digital-preservation/pull/524)). The declared digest in
-S3 metadata (the rest of change 1), decision B and decision C are in review:
-[#527](https://github.com/digirati-co-uk/digital-preservation/pull/527),
-[#528](https://github.com/digirati-co-uk/digital-preservation/pull/528) and
-[#529](https://github.com/digirati-co-uk/digital-preservation/pull/529). Section 3a waits on
-the largest deposit Leeds expects a caller to send. The work is tracked in
+S3 metadata, the rest of change 1, is built too
+([#527](https://github.com/digirati-co-uk/digital-preservation/pull/527)), and so is decision C
+([#529](https://github.com/digirati-co-uk/digital-preservation/pull/529)). Decision B is approved
+([#528](https://github.com/digirati-co-uk/digital-preservation/pull/528)) and reaches `main` through
+[#530](https://github.com/digirati-co-uk/digital-preservation/pull/530). Section 3a waits on the
+largest deposit Leeds expects a caller to send. The work is tracked in
 [#492](https://github.com/digirati-co-uk/digital-preservation/issues/492).
+
+**Open question (3 December 2026):** when S3 has a whole-file SHA-256 *and* a declared one, and they
+disagree, section 1 has the declaration ignored. Every other pair of digests must agree, and a
+disagreement here is a depositor's statement contradicting what arrived, so it may be better to stop
+the deposit. Changing it means changing section 1 first
+([#527 review](https://github.com/digirati-co-uk/digital-preservation/pull/527)).
 
 ## The situation
 
