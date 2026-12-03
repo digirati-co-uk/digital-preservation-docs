@@ -129,7 +129,16 @@ When `template` is `None`, you are in complete control of the file structure of 
 
 If you create your own Import Job manually, you can supply checksums at that point, and the Deposit content can be anything.
 
-The Preservation API can also read SHA256 checksums from S3 object attributes, but only if the attribute has been set. If you are not providing a checksum via METS and want the Preservation API to create an Import Job for you, you will have to upload files to S3 with the `ChecksumAlgorithm` parameter set to `SHA256` — see [Checking object integrity](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html) in the AWS documentation.
+The Preservation API can also read SHA256 checksums from S3 object attributes, but only if the attribute has been set, and only if it is a checksum of the **whole file**. If you are not providing a checksum via METS and want the Preservation API to create an Import Job for you, you will have to upload files to S3 with the `ChecksumAlgorithm` parameter set to `SHA256`, **in a single part** — see [Checking object integrity](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html) in the AWS documentation.
+
+<Aside type="caution" title="Large files and multipart uploads">
+S3 stores a whole-file SHA256 (checksum type `FULL_OBJECT`) only for an object uploaded in one part. An object uploaded in parts gets a `COMPOSITE` SHA256 instead — a checksum of the parts' checksums, ending `-` and the number of parts, such as `…W3M=-3` — which is not the file's digest. The Preservation API ignores it: such a file has no digest from S3 at all, and needs one from somewhere else.
+
+The AWS SDKs and CLI switch to a multipart upload above **8 MB** by default, so this affects ordinary files, not just very large ones:
+
+- **Up to 5 GB**, raise the multipart threshold so the file goes in one part: in boto3, pass `Config=boto3.s3.transfer.TransferConfig(multipart_threshold=5 * 1024**3)` to `upload_file`; with the AWS CLI, `aws configure set default.s3.multipart_threshold 5GB`.
+- **Over 5 GB**, S3 cannot store a whole-file SHA256: one part can be at most 5 GB. Supply the digest in your METS or in a BagIt `manifest-sha256.txt`, or let the pipeline compute it. Upload without `ChecksumAlgorithm`.
+</Aside>
 
 When providing your own METS to supply this information, the METS file must include (at least) SHA256 checksums for the deposit files, as `premis` metadata:
 
