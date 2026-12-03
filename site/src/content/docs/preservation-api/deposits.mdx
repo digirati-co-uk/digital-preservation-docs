@@ -138,7 +138,7 @@ The AWS SDKs and CLI switch to a multipart upload above **8 MB** by default, so 
 
 - **Up to 5 GB**, raise the multipart threshold so the file goes in one part: in boto3, pass `Config=boto3.s3.transfer.TransferConfig(multipart_threshold=5 * 1024**3)` to `upload_file`; with the AWS CLI, `aws configure set default.s3.multipart_threshold 5GB`.
 - **Over 5 GB**, S3 cannot store a whole-file SHA256: one part can be at most 5 GB. Supply the digest in your METS or in a BagIt `manifest-sha256.txt`, or let the pipeline compute it. Upload without `ChecksumAlgorithm`.
-- **Or declare the SHA256 yourself**, at any size, as S3 object metadata named `sha256` (64 hex digits): `aws s3 cp big.mkv s3://<bucket>/<deposit>/objects/big.mkv --metadata sha256=<hex>`, or `ExtraArgs={"Metadata": {"sha256": hex}}` in boto3. The platform uses it when S3 has no whole-file SHA256 of its own. S3 doesn't check a declaration; the pipeline's hash and Fedora's at import do, and every digest of a file has to agree.
+- **Or declare the SHA256 yourself**, at any size, as S3 object metadata named `sha256` (64 hex digits): `aws s3 cp big.mkv s3://<bucket>/<deposit>/objects/big.mkv --metadata sha256=<hex>`, or `ExtraArgs={"Metadata": {"sha256": hex}}` in boto3. The platform uses it when S3 has no whole-file SHA256 of its own; when S3 has one, the two must agree, or the import job diff refuses the file, naming both. S3 doesn't check a declaration; the pipeline's hash and Fedora's at import do, and every digest of a file has to agree.
 </Aside>
 
 When providing your own METS to supply this information, the METS file must include (at least) SHA256 checksums for the deposit files, as `premis` metadata:

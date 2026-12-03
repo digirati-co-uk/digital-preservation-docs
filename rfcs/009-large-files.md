@@ -21,11 +21,10 @@ S3 metadata, the rest of change 1, is built too
 largest deposit Leeds expects a caller to send. The work is tracked in
 [#492](https://github.com/digirati-co-uk/digital-preservation/issues/492).
 
-**Open question (3 December 2026):** when S3 has a whole-file SHA-256 *and* a declared one, and they
-disagree, section 1 has the declaration ignored. Every other pair of digests must agree, and a
-disagreement here is a depositor's statement contradicting what arrived, so it may be better to stop
-the deposit. Changing it means changing section 1 first
-([#527 review](https://github.com/digirati-co-uk/digital-preservation/pull/527)).
+**Decided (3 December 2026):** when S3 has a whole-file SHA-256 *and* a declared one, they must
+agree, or the deposit stops at the diff. This amends section 1, which had the declaration ignored
+([#99](https://github.com/digirati-co-uk/digital-preservation-docs/pull/99)); it is built in
+[#531](https://github.com/digirati-co-uk/digital-preservation/pull/531).
 
 ## The situation
 
