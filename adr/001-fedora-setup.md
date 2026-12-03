@@ -48,6 +48,33 @@ The following are some areas we may want to investigate as we approach productio
 
 Decisions taken while carrying out [RFC 010](https://github.com/digirati-co-uk/digital-preservation-docs/blob/rfc/010-fedora-transaction-improvements/rfcs/010-fedora-transaction-improvements.md) (the [Fedora epic, #439](https://github.com/digirati-co-uk/digital-preservation/issues/439)), one per section, each linked to the issue where it was decided ([#463](https://github.com/digirati-co-uk/digital-preservation/issues/463)).
 
+### One Fedora task at a time, and what to do about AWS task retirements (T3)
+
+**Decided:** in [#441](https://github.com/digirati-co-uk/digital-preservation/issues/441) and [#464](https://github.com/digirati-co-uk/digital-preservation/issues/464). **Terraform:** [preservation-ops#85](https://github.com/uol-dlip/preservation-ops/pull/85) and [#89](https://github.com/uol-dlip/preservation-ops/pull/89).
+
+Fedora's ECS service never runs two tasks. It is set to `deployment_minimum_healthy_percent = 0` and `deployment_maximum_percent = 100`, so ECS stops the old task before it starts the new one, on every deploy and every AWS retirement. Fedora keeps transactions in one task's memory, and two tasks would both write to the same OCFL bucket and database. Before this, ECS's defaults (100% and 200%) ran two Fedoras on every replacement: production did on 9, 17 and 29 October 2026, with no deploy.
+
+The cost, accepted: every replacement is a short outage, measured on dev at about 2 minutes 45 seconds (most of it the new task's EBS volume attaching), and it kills any import in flight. So:
+
+* **Deploy Fedora with the importer idle.**
+* **Act on retirement notices.** AWS replaces Fargate tasks for patching about once a week, at a time it chooses. An EventBridge rule on `AWS_ECS_TASK_PATCHING_RETIREMENT`, for Fedora and the importer, sends the notice to the ops Slack channel. The response is to restart the named service in a quiet window, with no import running, before AWS does.
+* **Alarms,** also to Slack: two healthy Fedora targets, Fedora unhealthy, Fedora not running, and Fedora's staging volume more than 80% full.
+
+The health check is unchanged. It expects `401` from `fcr:systeminfo`, which Tomcat answers before any Fedora code runs, so a slow commit can't fail it.
+
+### Fedora 6.5.1, not 6.5.2, and a wider S3 connection wait (T4)
+
+**Decided:** in [#442](https://github.com/digirati-co-uk/digital-preservation/issues/442). **Terraform:** [preservation-ops#89](https://github.com/uol-dlip/preservation-ops/pull/89).
+
+* **Stay on Fedora 6.5.1, pinned by digest, and skip 6.5.2.** At commit, Fedora uploads files under 8 MB through a pool of 100 S3 connections, and an upload that waits too long for one fails the whole commit. On 6.5.1 that wait is `fcrepo.ocfl.s3.timeout.connection.seconds`. On 6.5.2 it is a fixed 10 seconds with no setting, which is worse for deposits of thousands of small files. The Fedora module no longer has a floating default image, so nothing moves to 6.5.2 by accident. The Fedora 7 upgrade revisits this ([#452](https://github.com/digirati-co-uk/digital-preservation/issues/452)).
+* **`fcrepo.ocfl.s3.timeout.connection.seconds = 300`,** instead of the default 60, set on the bootstrap container as `FC_fcrepo_ocfl_s3_timeout_connection_seconds`. It is a safeguard: no acquisition timeouts had been seen.
+
+### Fedora logs at INFO, keeping the commit timing (T10)
+
+**Decided:** in [#448](https://github.com/digirati-co-uk/digital-preservation/issues/448). **Terraform:** [preservation-ops#89](https://github.com/uol-dlip/preservation-ops/pull/89).
+
+Fedora runs with `-Dfcrepo.log=INFO`, where every environment ran DEBUG, which was about 60% of production's Fedora log. The kernel stays at DEBUG (`-Dfcrepo.log.kernel=DEBUG`), because Fedora logs `Committing transaction` and `Committed transaction` only at DEBUG, and measuring commits relies on them. Both are module variables, built into the module's own `CATALINA_OPTS`.
+
 ### Nothing watches a commit while it runs (T13)
 
 **Decided:** 3 December 2026, in [#451](https://github.com/digirati-co-uk/digital-preservation/issues/451): proposed by Brian and agreed in Tom's review of the code, [digital-preservation#521](https://github.com/digirati-co-uk/digital-preservation/pull/521).
