@@ -127,6 +127,8 @@ Two rules the dialogue will not let you break: files must go **in or below `obje
 The dialogue has a size limit: 2 GB, unless your instance has been set up with a different one. A larger file is refused as soon as you choose it, with *"File is too large to upload here"*, and **Upload file** stays disabled; the platform refuses an oversized upload too, so the limit cannot be got round. Below the limit, the whole file is still read into your browser's memory to hash it and then sent in a single request — one file at a time, with no resume if the connection drops. If the browser cannot compute the checksum (usually because it has run out of memory on a big file) the dialogue says so, rather than letting you upload without one.
 
 For large or numerous files, put them into the workspace directly (**Open Deposit location** in the Actions menu takes you to it) and then use **Refresh storage** so the platform sees them.
+
+A file placed this way doesn't have the checksum the dialogue would have computed, and the platform needs a SHA-256 for every file before it will preserve it. Either [run the pipeline](#running-the-pipeline), which computes one, or declare it on the object as you upload it. The AWS console's own SHA-256 option is not enough for a file over 16 MB, because what it stores is not a checksum of the whole file. [Large files and multipart uploads](../../preservation-api/deposits#templates) explains why, and how to declare the checksum, in the console or from a script.
 </Aside>
 
 ### Creating folders
