@@ -100,12 +100,11 @@ all):
         "description": "To be applied to unpublished material (archives) where some due diligence efforts have been made" }
     ],
     "categories": [
-      { "value": "public-domain",     "label": "Out of Copyright (Public Domain / CC0)" },
+      { "value": "public-domain",     "label": "Out of Copyright (Public Domain)" },
       { "value": "low-risk",          "label": "In Copyright: Assessed (Low Risk)" },
       { "value": "medium-risk",       "label": "In Copyright: Assessed (Medium Risk)" },
       { "value": "high-risk",         "label": "In Copyright: Assessed (High Risk)" },
-      { "value": "unassessed",        "label": "In Copyright: Unassessed" },
-      { "value": "holder-conditions", "label": "In Copyright: Holder Conditions (High Risk)" }
+      { "value": "unassessed",        "label": "In Copyright: Unassessed" }
     ],
     "iiif": {
       "requiredStatementLabel": "Rights",
@@ -131,7 +130,7 @@ all):
           { "value": "5", "label": "Tier 5 - Unassessed", "shortLabel": "Tier 5" }
         ],
         "matrix": {
-          "PA1":           { "public-domain": "0", "low-risk": "1", "medium-risk": "2", "high-risk": "2", "unassessed": "2", "holder-conditions": "3", "__none__": "2", "*": "3" },
+          "PA1":           { "public-domain": "0", "low-risk": "1", "medium-risk": "2", "high-risk": "2", "unassessed": "2", "__none__": "2", "*": "3" },
           "PA2":           { "*": "3" },
           "PA3":           { "*": "3" },
           "PA4":           { "*": "4" },
@@ -145,14 +144,13 @@ all):
 }
 ```
 
-Leeds' matrix (version 1.0, October 2026). Only the PA1 row distinguishes the categories:
+Leeds' matrix (version 1.2, December 2026). Only the PA1 row distinguishes the categories:
 
 | Effective restriction | Effective statement's category | Tier |
 |---|---|---|
 | `PA1` | `public-domain` | 0 |
 | `PA1` | `low-risk` | 1 |
 | `PA1` | `medium-risk`, `high-risk` or `unassessed` | 2 |
-| `PA1` | `holder-conditions` | 3 |
 | `PA1` | none: no statement set or inherited | 2 |
 | `PA1` | a statement the profile doesn't know (written by a caller, or removed since) | 3, the `*` cell |
 | `PA2` or `PA3` | anything | 3 |
