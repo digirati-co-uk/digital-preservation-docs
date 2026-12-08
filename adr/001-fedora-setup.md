@@ -100,7 +100,7 @@ Before this, they reached Fedora through `mx-private`, which despite its name is
 * **An internal load balancer.** It takes the NAT gateway off the path and keeps health-based routing: a replacement Fedora task registers in the target group and an unhealthy one drops out. It is the DLCS pattern, built with the shared `wildcard-alb` module at v3.52. Only that module was moved to v3.52; moving every module is a separate change.
 * **Plain HTTP.** The hop from the load balancer to Fedora was already HTTP. HTTPS on the first hop alone would need a new `*.internal.dlip.digirati.io` certificate, because the existing wildcard doesn't cover the internal name.
 * **Only the Storage API and the importer can use it.** The load balancer accepts port 80 only from their security group (`fedora_internal_client`), and Fedora's own security group for this path (`fedora_from_internal_lb`) accepts traffic only from the load balancer.
-* **A second hostname, not a new identity.** Fedora identifies resources as `info:fedora/<path>` and builds response URLs from the host it is called on. The Storage API strips `Fedora__Root` straight away. Nothing the platform stores holds a Fedora URL: a scan of every text and JSON column in a local Storage API and Preservation API database found none. Run that scan, from #440, in each environment before switching it.
+* **A second hostname, not a new identity.** Fedora identifies resources as `info:fedora/<path>` and builds response URLs from the host it is called on. The Storage API strips `Fedora__Root` straight away. The one stored Fedora URL is the Storage API's `import_jobs.commit_transaction`, the transaction of a commit in progress. The scan of every text and JSON column, from #440, found nothing else in dev's Storage API and Preservation API databases. The commit reconciler ([#459](https://github.com/digirati-co-uk/digital-preservation/issues/459)) calls that stored URL as it is, so a job mid-commit during the switch would keep using the old hostname. Run the scan in each environment before switching it.
 
 The alternatives were rejected:
 
@@ -115,4 +115,4 @@ Fedora stays registered on `mx-private` too, for now. Local development and the 
 
 1. Apply base. If the access-logging attribute fails with "Access Denied for bucket", apply again. That happened on dev: the load balancer tried to enable logging before the new bucket policy had taken effect.
 2. Run the database scan.
-3. Apply services with the importer idle. This restarts Fedora, the Storage API and the importer.
+3. Apply services with the importer idle, and no job mid-commit: `SELECT id FROM import_jobs WHERE active AND commit_transaction IS NOT NULL` in the Storage API database returns no rows. This restarts Fedora, the Storage API and the importer.
