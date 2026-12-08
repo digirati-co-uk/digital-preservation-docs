@@ -91,7 +91,7 @@ The alternative, keeping the poll, was rejected: the fresh 4,000-second window o
 
 ### The Storage API and importer reach Fedora through an internal load balancer, over HTTP (D3, T1)
 
-**Proposed:** 8 December 2026, by Brian, in [#440](https://github.com/digirati-co-uk/digital-preservation/issues/440). **Frank to confirm** before it counts as decided. **Terraform:** [preservation-ops#94](https://github.com/uol-dlip/preservation-ops/pull/94). Applied to dev on 8 December 2026.
+**Decided:** 8 December 2026, by Brian, in [#440](https://github.com/digirati-co-uk/digital-preservation/issues/440). **Terraform:** [preservation-ops#94](https://github.com/uol-dlip/preservation-ops/pull/94). Applied to dev on 8 December 2026.
 
 The Storage API and the importer reach Fedora at `http://fedora-<env>.internal.dlip.digirati.io/fcrepo/rest/` (their `Fedora__Root`). That name is in a private Route 53 zone, `internal.dlip.digirati.io`, visible only inside the environment's VPC. It points at an internal load balancer, `mx-internal`, on the private subnets.
 
