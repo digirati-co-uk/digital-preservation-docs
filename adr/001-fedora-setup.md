@@ -119,7 +119,7 @@ Fedora stays registered on `mx-private` too, for now. Local development and the 
 
 ### Fedora re-reads every file at commit: `unsafe.write` stays off (D2, T5)
 
-**Proposed:** 8 December 2026, by Brian, in [#443](https://github.com/digirati-co-uk/digital-preservation/issues/443). **Frank to confirm.** **Measured with:** [preservation-ops#95](https://github.com/uol-dlip/preservation-ops/pull/95), a dev-only switch that is off by default.
+**Decided:** 8 December 2026, by Brian, in [#443](https://github.com/digirati-co-uk/digital-preservation/issues/443). **Measured with:** [preservation-ops#95](https://github.com/uol-dlip/preservation-ops/pull/95), a dev-only switch that is off by default.
 
 Fedora keeps its default, `fcrepo.ocfl.unsafe.write.enabled = false`. At commit, ocfl-java reads every staged file back and computes its digest before writing it to S3. Fedora has already checked each file against our `Digest` header at `PUT` time, so the read-back is a second check of the same bytes. It's the only check that what lands in OCFL is what was sent, and it costs time on every commit.
 
