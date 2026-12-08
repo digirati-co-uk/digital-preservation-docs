@@ -116,3 +116,30 @@ Fedora stays registered on `mx-private` too, for now. Local development and the 
 1. Apply base. If the access-logging attribute fails with "Access Denied for bucket", apply again. That happened on dev: the load balancer tried to enable logging before the new bucket policy had taken effect.
 2. Run the database scan.
 3. Apply services with the importer idle, and no job mid-commit: `SELECT id FROM import_jobs WHERE active AND commit_transaction IS NOT NULL` in the Storage API database returns no rows. This restarts Fedora, the Storage API and the importer.
+
+### Fedora re-reads every file at commit: `unsafe.write` stays off (D2, T5)
+
+**Proposed:** 8 December 2026, by Brian, in [#443](https://github.com/digirati-co-uk/digital-preservation/issues/443). **Frank to confirm.** **Measured with:** [preservation-ops#95](https://github.com/uol-dlip/preservation-ops/pull/95), a dev-only switch that is off by default.
+
+Fedora keeps its default, `fcrepo.ocfl.unsafe.write.enabled = false`. At commit, ocfl-java reads every staged file back and computes its digest before writing it to S3. Fedora has already checked each file against our `Digest` header at `PUT` time, so the read-back is a second check of the same bytes. It's the only check that what lands in OCFL is what was sent, and it costs time on every commit.
+
+Measured on dev with the large deposit (2,796 files, 38.7 GB) on Fedora 6.5.1:
+
+| | Run A, off (2 Dec 2026) | Run B, on (2 Dec) | Run C, off (8 Dec) |
+|---|---|---|---|
+| Commit requested to first S3 write (the read-back) | 4 m 36 s | 10 s | 4 m 40 s |
+| Commit requested to data durable in S3 | 9 m 28 s | 4 m 36 s | 9 m 31 s |
+| Event emission | 11 m 48 s | 19 m 30 s | 14 m 00 s |
+| Commit, as the importer saw it | 1,384 s | 1,693 s | 1,557 s |
+
+#442's earlier run of the same content also had a 4 m 36 s read-back.
+
+* **The setting removes the read-back, and nothing else.** The read-back is a fixed cost of about 8 GB a minute, so the saving grows with the deposit: about 4½ minutes here.
+* **That saving is lost in the noise.** Event emission, which comes after the data is durable, varied by up to 8 minutes between runs of the same content. Run B, with the setting on, had the longest commit of the three.
+* **Run B's object was correct.** `verify_ocfl_object.py` hashed all 11,185 content files (38.72 GB): no mismatches, no missing files, no orphans. But one good run can't show that bytes never change on the staging disk between `PUT` and commit, and that is the one thing the read-back catches. Nothing else would notice: there are no scheduled fixity checks. Fedora's own warning for the setting is "If this value is incorrect, the object will be corrupted".
+
+The alternative, accepting `unsafe.write`, was rejected: a saving of about 4½ minutes on a 23 to 28 minute commit doesn't justify giving up the only commit-time check of the stored bytes.
+
+**If it's reconsidered,** for example for much larger deposits where the read-back grows, it should come with a scheduled fixity check (`verify_ocfl_object.py`, or Fedora's own), and be applied to test and production as an ordinary ops change. The bigger cost in a large commit is event emission (12 to 20 minutes, single-threaded), which is the thing to look at instead.
+
+Fedora 7.0.0 uses the same ocfl-java (2.2.1), so this carries over to the Fedora 7 upgrade ([#452](https://github.com/digirati-co-uk/digital-preservation/issues/452)).
