@@ -88,3 +88,31 @@ Once the commit `PUT` is sent, nothing else is sent for that transaction until t
 * **What it guarded against is handled anyway.** A commit that runs past the load balancer's 4,000-second idle cap gets a 504, and a dead connection is found by TCP keepalive (120 s / 30 s / 5 probes). In both cases the importer waits for the transaction to finish, then checks the Archival Group's version in S3 and in Fedora before reporting success or failure ([#383](https://github.com/digirati-co-uk/digital-preservation/issues/383), [#459](https://github.com/digirati-co-uk/digital-preservation/issues/459)).
 
 The alternative, keeping the poll, was rejected: the fresh 4,000-second window of its own request bought nothing that the 504 handling doesn't already cover.
+
+### The Storage API and importer reach Fedora through an internal load balancer, over HTTP (D3, T1)
+
+**Decided:** 8 December 2026, by Brian, in [#440](https://github.com/digirati-co-uk/digital-preservation/issues/440). **Terraform:** [preservation-ops#94](https://github.com/uol-dlip/preservation-ops/pull/94). Applied to dev on 8 December 2026.
+
+The Storage API and the importer reach Fedora at `http://fedora-<env>.internal.dlip.digirati.io/fcrepo/rest/` (their `Fedora__Root`). That name is in a private Route 53 zone, `internal.dlip.digirati.io`, visible only inside the environment's VPC. It points at an internal load balancer, `mx-internal`, on the private subnets.
+
+Before this, they reached Fedora through `mx-private`, which despite its name is internet-facing. Their requests left the VPC through the NAT gateway and came back in. The NAT gateway's fixed 350-second idle timeout on that path, together with the load balancer's 4,000-second idle cap, caused the 2025 incidents ([#350](https://github.com/digirati-co-uk/digital-preservation/issues/350)). On dev on 9 November 2026, all 4,555 Fedora requests over 40 minutes came through the NAT gateway.
+
+* **An internal load balancer.** It takes the NAT gateway off the path and keeps health-based routing: a replacement Fedora task registers in the target group and an unhealthy one drops out. It is the DLCS pattern, built with the shared `wildcard-alb` module at v3.52. Only that module was moved to v3.52; moving every module is a separate change.
+* **Plain HTTP.** The hop from the load balancer to Fedora was already HTTP. HTTPS on the first hop alone would need a new `*.internal.dlip.digirati.io` certificate, because the existing wildcard doesn't cover the internal name.
+* **Only the Storage API and the importer can use it.** The load balancer accepts port 80 only from their security group (`fedora_internal_client`), and Fedora's own security group for this path (`fedora_from_internal_lb`) accepts traffic only from the load balancer.
+* **A second hostname, not a new identity.** Fedora identifies resources as `info:fedora/<path>` and builds response URLs from the host it is called on. The Storage API strips `Fedora__Root` straight away. The one stored Fedora URL is the Storage API's `import_jobs.commit_transaction`, the transaction of a commit in progress. The scan of every text and JSON column, from #440, found nothing else in dev's Storage API and Preservation API databases. The commit reconciler ([#459](https://github.com/digirati-co-uk/digital-preservation/issues/459)) calls that stored URL as it is, so a job mid-commit during the switch would keep using the old hostname. Run the scan in each environment before switching it.
+
+The alternatives were rejected:
+
+* **Cloud Map DNS, straight to the task.** It has no load balancer, and so no idle cap. But the task's address changes on every restart, and there is no health-based routing.
+* **ECS Service Connect.** It puts a proxy in the path with its own timeouts (5 minutes idle by default), which would have to be set to 0. That brings back the kind of timeout this change removes.
+
+The cost, accepted: the internal load balancer keeps the 4,000-second idle cap. A single commit longer than about 66 minutes still gets a 504, and the importer then waits for the transaction and checks the Archival Group's version in S3 and Fedora ([#383](https://github.com/digirati-co-uk/digital-preservation/issues/383), [#459](https://github.com/digirati-co-uk/digital-preservation/issues/459)). TCP keepalive (120 s / 30 s / 5 probes) stays, for detecting a dead peer.
+
+Fedora stays registered on `mx-private` too, for now. Local development and the runbook use it, and it comes off only after weeks of its access logs show no other clients. The Fedora alarms ([#464](https://github.com/digirati-co-uk/digital-preservation/issues/464)) move to the internal target group at the same time.
+
+**Rolling it out** to an environment follows [#465](https://github.com/digirati-co-uk/digital-preservation/issues/465):
+
+1. Apply base. If the access-logging attribute fails with "Access Denied for bucket", apply again. That happened on dev: the load balancer tried to enable logging before the new bucket policy had taken effect.
+2. Run the database scan.
+3. Apply services with the importer idle, and no job mid-commit: `SELECT id FROM import_jobs WHERE active AND commit_transaction IS NOT NULL` in the Storage API database returns no rows. This restarts Fedora, the Storage API and the importer.
