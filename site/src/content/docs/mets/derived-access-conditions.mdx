@@ -70,7 +70,7 @@ sets only a statement gets a value that reflects the restriction it inherits fro
 
 ## Worked example: Leeds
 
-An excerpt of Leeds' profile, as `GET /access-conditions` returns it (13 statements and 12 IIIF entries in
+An excerpt of Leeds' profile, as `GET /access-conditions` returns it (15 statements and 14 IIIF entries in
 all):
 
 ```json
@@ -94,7 +94,7 @@ all):
     "values": [
       { "value": "out-of-copyright", "label": "Out of Copyright: Public Domain",
         "shortLabel": "Out of copyright", "category": "public-domain", "iiif": "out-of-copyright" },
-      { "value": "inc-low-risk-orphan-2039",
+      { "value": "inc-low-risk-2039",
         "label": "In Copyright: Assessed - LOW RISK (Online -orphan work-2039)",
         "shortLabel": "InC low risk, orphan 2039", "category": "low-risk", "iiif": "orphan-2039-online",
         "description": "To be applied to unpublished material (archives) where some due diligence efforts have been made" }
@@ -175,7 +175,7 @@ draft, pending Leeds' confirmation on
 
 ```xml
 <mods:accessCondition type="restriction on access" xlink:type="simple">PA1</mods:accessCondition>
-<mods:accessCondition type="copyright statement" xlink:type="simple">inc-low-risk-orphan-2039</mods:accessCondition>
+<mods:accessCondition type="copyright statement" xlink:type="simple">inc-low-risk-2039</mods:accessCondition>
 <mods:accessCondition type="use and reproduction" xlink:type="simple">http://rightsstatements.org/vocab/InC-RUU/1.0/</mods:accessCondition>
 <mods:accessCondition type="tier" xlink:type="simple">1</mods:accessCondition>
 ```
