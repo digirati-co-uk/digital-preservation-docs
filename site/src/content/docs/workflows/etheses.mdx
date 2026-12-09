@@ -136,9 +136,9 @@ The sidecar's name and format here are placeholders, to be settled with Leeds.
 
    `POST /deposits/e56fb7yg/importjobs` answers `422`, naming the files:
 
-   > A virus was found in 1 file(s) this import job would preserve: objects/thesis.pdf (Eicar-Test-Signature FOUND). This caller isn't allowed to preserve infected files. Remove or replace them in the deposit, and run the pipeline again.
+   > A virus was found in 1 file(s) this import job would preserve, and 1 of them haven't been acknowledged: objects/thesis.pdf (Eicar-Test-Signature FOUND). Remove or replace them in the deposit and run the pipeline again, or, to preserve them as they are, acknowledge them first: POST them to the deposit's infectedfiles/acknowledgements.
 
-   That is the default for every machine client. A client can be [set up to preserve infected files](../../preservation-api/import-jobs#files-with-a-virus), and then has to say so on each job, but an e-theses script has no reason to be.
+   An infected file is preserved only once somebody has [acknowledged it](../../preservation-api/import-jobs#acknowledging-an-infected-file), by name. **Your script can't:** a machine client gets `403` from that call unless it has been set up to keep infected files, and an e-theses script has no reason to be.
 
 </Steps>
 
@@ -158,7 +158,7 @@ What "stop" means is for the script's owner to decide, and outside this recipe. 
 
 The Deposit stays where it is until someone acts: unlocked, status `new`, with the files still in its workspace. Nothing is quarantined or deleted.
 
-**"Leave it for a person" is safe too.** A member of staff who opens the Deposit sees a red ☣ beside the file and a banner listing every file with a virus. The import job page lists them again, and won't preserve them until a box is ticked.
+**"Leave it for a person" is safe too.** A member of staff who opens the Deposit sees a red ☣ beside the file and a banner listing every file with a virus. The import job page lists them again, and won't preserve them until a box is ticked. Ticking it is recorded against each file, with who did it.
 
 The sample scripts linked below make this check where they wait for the pipeline.
 

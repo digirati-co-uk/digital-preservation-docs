@@ -81,6 +81,10 @@ If the diff would preserve a file in which a virus was found, a red box above th
 
 Usually the right thing is not to tick it: go back to the deposit, remove or replace the file, and run the pipeline again. Tick it only if you mean to preserve the file as it is. The METS records the detection against the file either way.
 
+**Ticking it is recorded, with your name and the time, against each file listed.** That record is kept. If you come back to the page, those files say who acknowledged them and when, and the tick box is only there for files nobody has acknowledged yet.
+
+The tick covers the files the page showed you, and no others. If another infected file has turned up in the meantime, for instance because somebody ran the pipeline again, the import is refused and the page lists the new one.
+
 A separate, amber box and tick box cover files that **weren't fully scanned**, because the scanner stopped at one of its limits (any file over 2 GB is one). Those were neither found clean nor found infected.
 
 ### The maintenance-only option

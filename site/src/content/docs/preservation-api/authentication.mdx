@@ -113,7 +113,7 @@ That list is configuration on the API, keyed by the app id in your token. Each e
 |---|---|
 | `name` | The friendly name your actions are attributed to, in preference to whatever `X-Client-Identity` you send. |
 | `depositBucket` | Optional. An S3 bucket of your own in which your [Deposits](../deposits) are created, instead of the platform's default working bucket. |
-| `allowInfectedFiles` | Optional, and off unless set. Whether you may preserve a file in which the virus scan found something. Without it, an Import Job that would add or patch such a file is refused. With it, you still have to say so on each job. See [Files with a virus](../import-jobs#files-with-a-virus). |
+| `allowInfectedFiles` | Optional, and off unless set. Whether you may acknowledge, for preservation, a file in which the virus scan found something. Without it you can't, so an Import Job of yours that would add or patch such a file is refused. With it, you still have to acknowledge each file by name. See [Files with a virus](../import-jobs#files-with-a-virus). |
 
 Being listed is what makes your attribution trustworthy rather than self-asserted, so it is worth asking for. You supply your app id (the client id of your registration); the operator supplies the name.
 
