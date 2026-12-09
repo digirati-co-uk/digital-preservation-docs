@@ -136,6 +136,9 @@ You can of course generate this JSON manually. It is not required that the `id` 
 | `binariesToPatch` | Binaries to be updated from keys in S3. The `id` gives the URI of the Binary to be patched, which must already exist. Otherwise as `binariesToAdd`. |
 | `containersToRename` | See [Renames](#renames). |
 | `binariesToRename` | See [Renames](#renames). |
+| `notScanned` | Set by the API on a generated diff: the URIs of the Binaries to add or patch that the virus scan didn't finish, because ClamAV stopped at one of its limits (any file over 2 GB is one). They are neither clean nor infected. Absent when there are none. The API preserves them like any other file; the UI asks a person to confirm first. |
+| `infected` | Set by the API: the Binaries to add or patch in which the virus scan found something. Each entry has the Binary's `id`, the file's `path` in the Deposit, and `virusFound`. Absent when there are none. See [Files with a virus](#files-with-a-virus). |
+| `acknowledgeInfected` | Set by you, to say "preserve the `infected` files anyway". False unless you send it, and only honoured for a caller that is allowed to. See [Files with a virus](#files-with-a-virus). |
 
 `created`, `createdBy`, `lastModified` and `lastModifiedBy` are the [common resource properties](../overview#common-properties). `lastModifiedBy` is always overwritten with the identity the API resolved for you. `createdBy` is only filled in if you leave it out — one you supply is kept, and is what is stored and passed on to the Storage API.
 
@@ -234,6 +237,7 @@ Beyond the Deposit checks at the top of this page, the posted job has to be the 
 | `archivalGroup` names a different Archival Group from the Deposit's | `400 Bad Request`, naming both. Compared by repository path, so naming the group on the Storage API host is not a mismatch |
 | A Binary to add or patch has an `origin` outside the Deposit's `files` location | `400 Bad Request`, naming the offending origin |
 | The Deposit is locked by somebody else | `409 Conflict` |
+| A Binary to add or patch has a virus recorded against its file, and you aren't allowed to preserve infected files or haven't sent `acknowledgeInfected` | `422 Unprocessable Content`, naming the files. See [Files with a virus](#files-with-a-virus) |
 
 You do not need to hold a [lock](../deposits#locking-a-deposit) to run a job; you just can't run one against a Deposit somebody else has locked.
 
@@ -248,6 +252,50 @@ The Storage API allows only one active Import Job per Archival Group. If another
   href="https://github.com/digirati-co-uk/digital-preservation-docs/blob/main/preservation-docs-client/p08_import_jobs/execute_diff.py"
   description="Posts the diff reference and prints the result that comes back."
 />
+
+### Files with a virus
+
+**The API won't preserve a file in which a virus was found, unless you are allowed to and say so.**
+
+The diff tells you first. If the [pipeline](../tool-outputs-and-pipelines) or the Deposit's own METS recorded a virus against a file the job would add or patch, the diff lists it:
+
+```json
+{
+  "infected": [
+    {
+      "id": "https://preservation.example/repository/etheses/12345/objects/thesis.pdf",
+      "path": "objects/thesis.pdf",
+      "virusFound": "Eicar-Test-Signature FOUND"
+    }
+  ]
+}
+```
+
+When you post a job that has any, two things have to be true, or the answer is `422`:
+
+1. **You are allowed to preserve infected files.**
+   - A signed-in person is.
+   - A machine client is only if its [known client](../authentication#being-a-known-client) entry has `allowInfectedFiles`. **Without that setting the job is refused,** whatever else you send. The same goes for a client the API doesn't know.
+2. **The job carries `"acknowledgeInfected": true`.** Being allowed isn't enough: each job has to say it.
+
+With the [diff reference shortcut](#the-diff-reference-shortcut), send the flag beside the `id`:
+
+```json
+{
+  "id": "https://preservation.example/deposits/e56fb7yg/importjobs/diff",
+  "acknowledgeInfected": true
+}
+```
+
+The `422` names the files and what was found, and says which of the two was missing:
+
+> A virus was found in 1 file(s) this import job would preserve: objects/thesis.pdf (Eicar-Test-Signature FOUND). This caller isn't allowed to preserve infected files. Remove or replace them in the deposit, and run the pipeline again.
+
+Three more things to know:
+
+- **`infected` is worked out by the API every time,** from the Deposit. One you send on a job you wrote yourself is ignored and replaced.
+- **Only files being added or patched count.** An infected file that is already preserved and unchanged doesn't block a later version.
+- **A file that wasn't fully scanned is different.** It's in `notScanned`, and the API preserves it without being asked.
 
 ## Suppressing the Activity Stream event
 

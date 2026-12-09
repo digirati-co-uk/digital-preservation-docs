@@ -75,6 +75,14 @@ Below the job there is a read-only text area holding the job as raw JSON. Editin
 
 Import jobs run asynchronously — the click submits the job rather than waiting for it — so the page you arrive at may well show the job as still running.
 
+### Files with a virus
+
+If the diff would preserve a file in which a virus was found, a red box above the button lists each file and what was found, and a tick box appears: **Preserve the N file(s) above, in which a virus was found**. The import won't run until it is ticked.
+
+Usually the right thing is not to tick it: go back to the deposit, remove or replace the file, and run the pipeline again. Tick it only if you mean to preserve the file as it is. The METS records the detection against the file either way.
+
+A separate, amber box and tick box cover files that **weren't fully scanned**, because the scanner stopped at one of its limits (any file over 2 GB is one). Those were neither found clean nor found infected.
+
 ### The maintenance-only option
 
 Where the instance has [METS ID normalisation](../deposits#normalising-mets-identifiers) enabled, a tick box appears above the Preserve button: **Maintenance only — keep this version out of the Activity Stream**.

@@ -148,6 +148,11 @@ def wait_for_pipeline(slug):
         status = jobs[-1]["status"] if jobs else "(none yet)"
         print(f"Pipeline status: {status}")
         if status == "completed":
+            # `completed` means the pipeline ran, not that the files are clean. A run that finds
+            # a virus lists the files here, and the API would refuse to preserve them anyway.
+            if jobs[-1].get("infected"):
+                pprint(jobs[-1]["infected"])
+                raise SystemExit("A virus was found. Nothing has been preserved.")
             return
         if status == "completedWithErrors":
             pprint(jobs[-1])
