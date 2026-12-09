@@ -74,6 +74,8 @@ The sidecar's name and format here are placeholders, to be settled with Leeds.
 
    Then poll `GET /deposits/e56fb7yg/pipelinerunjobs` until the newest job's `status` is `completed`. The pipeline identifies each file's format, scans it for viruses, and adds every file under `objects/` to the METS with what it found.
 
+   `completed` means the pipeline ran, not that the files are clean. A job that finds a virus still ends `completed`: see [If the pipeline finds a virus](#if-the-pipeline-finds-a-virus).
+
 4. ### Make sure the METS describes everything
 
    ```
@@ -81,13 +83,13 @@ The sidecar's name and format here are placeholders, to be settled with Leeds.
    If-Match: "bfc13a64729c4290ef5b2c2730249c88ca92d82d"
    ```
 
-   The body is the list of every file under `objects/` and `metadata/`, taken from `GET /deposits/e56fb7yg/filesystem`. List files, not folders: a file's folders are added for it. The `If-Match` is the Deposit's `metsETag`; fetch the Deposit again to get it, because the pipeline has changed the METS. Entries already present are updated, so this is safe to call after the pipeline.
+   The body is the list of every file under `objects/` and `metadata/`, taken from `GET /deposits/e56fb7yg/filesystem`. That response is also where the script [checks the virus scan](#if-the-pipeline-finds-a-virus), before going any further. List files, not folders: a file's folders are added for it. The `If-Match` is the Deposit's `metsETag`; fetch the Deposit again to get it, because the pipeline has changed the METS. Entries already present are updated, so this is safe to call after the pipeline.
 
 5. ### Preserve it, or leave it for a person
 
    The script can do either.
 
-   **The script preserves.** Get the diff, check it, run it, and poll the result until it is `completed`:
+   **The script preserves.** First check that no file has a virus: the API won't stop you preserving one that has. Then get the diff, check it, run it, and poll the result until it is `completed`:
 
    ```
    GET /deposits/e56fb7yg/importjobs/diff
@@ -99,6 +101,97 @@ The sidecar's name and format here are placeholders, to be settled with Leeds.
    **A person preserves.** The script stops after step 4. The Deposit is left unlocked, with status `new`, and a member of staff opens it in the UI, checks it, and preserves it there.
 
 </Steps>
+
+## If the pipeline finds a virus
+
+**The API does not stop an infected file being preserved.** Nothing in it refuses the file: not the pipeline, not the diff, not the import job. If the script carries on, the thesis is preserved with the infected file in it, and with the detection recorded against that file in the METS. So the script has to look, and decide.
+
+What happens, in order:
+
+<Steps>
+
+1. ### The pipeline job still ends `completed`
+
+   Finding a virus is a result, not a failure. The job's `status` and `errors` say nothing about it.
+
+   A job ends `completedWithErrors` for a different reason: the scan itself didn't happen, for example because ClamAV couldn't be reached. Then no file has a virus check at all, and the job's `errors` say why. Treat that as "not scanned", not as "clean".
+
+2. ### The file system view says which files
+
+   ```
+   GET /deposits/e56fb7yg/filesystem
+   ```
+
+   Each `WorkingFile` has a `metadata` list. A file that was scanned has an entry of type `VirusScanMetadata`:
+
+   ```json
+   {
+     "type": "VirusScanMetadata",
+     "source": "ClamAv",
+     "timestamp": "2026-12-09T10:14:07Z",
+     "hasVirus": true,
+     "virusFound": "Eicar-Test-Signature",
+     "virusDefinition": "ClamAV 1.4.3/27844/Tue Dec  8 09:27:41 2026",
+     "notScanned": false
+   }
+   ```
+
+   Walk every file under `objects/` and look at that entry:
+
+   | What the file has | What it means |
+   |---|---|
+   | `hasVirus: true` | ClamAV found something. `virusFound` names it |
+   | `notScanned: true` | ClamAV gave up on this file at one of its limits (any file over 2 GB is one). It is neither clean nor infected. `virusFound` gives the limit |
+   | Both `false` | Scanned, and clean |
+   | No `VirusScanMetadata` entry | Never scanned: the pipeline hasn't run since the file was uploaded, or the scan didn't happen |
+
+   This is the first point at which the script can see a virus, and it is the place to check: after the pipeline, before preserving.
+
+3. ### The METS records it too
+
+   The pipeline has already written the result into `mets.xml`, as a PREMIS `virus check` event on the file with the outcome `Fail`. That is what makes it part of the preserved object if the script carries on.
+
+4. ### The diff and the import job go ahead regardless
+
+   `GET /deposits/e56fb7yg/importjobs/diff` returns a job that adds the infected file like any other, and `POST /deposits/e56fb7yg/importjobs` runs it. There is no error and no warning.
+
+   The diff does list files that weren't fully scanned, in its `notScanned` property, so that a person or a script can see them before preserving. It has no equivalent list for files with a virus.
+
+</Steps>
+
+**The UI is no stricter.** A member of staff who opens the Deposit sees a red ☣ beside the file and a red banner listing every file with a virus, and can still preserve it. So "leave it for a person" doesn't prevent an infected thesis being preserved either; it puts the decision in front of someone.
+
+### What the script should do
+
+Stop before step 5 if any file under `objects/` has `hasVirus: true`, and decide what "not scanned" means for you.
+
+```python
+def virus_findings(directory, found=None):
+    found = found if found is not None else {"infected": [], "not_scanned": [], "no_check": []}
+    for file in directory.get("files", []):
+        if not file["localPath"].startswith("objects/"):
+            continue
+        scan = next((m for m in file.get("metadata", []) if m["type"] == "VirusScanMetadata"), None)
+        if scan is None:
+            found["no_check"].append(file["localPath"])
+        elif scan.get("hasVirus"):
+            found["infected"].append((file["localPath"], scan.get("virusFound")))
+        elif scan.get("notScanned"):
+            found["not_scanned"].append((file["localPath"], scan.get("virusFound")))
+    for child in directory.get("directories", []):
+        virus_findings(child, found)
+    return found
+```
+
+* **`infected`:** don't preserve. What to do instead is for the script's owner to decide, and outside this recipe: for example, report it and leave the Deposit as it is, or replace the file in the Deposit with a clean copy, run the pipeline again, and check again.
+* **`not_scanned`:** your policy. The UI asks a person to tick a box before preserving these; a script has to make the same decision deliberately.
+* **`no_check`:** something went wrong earlier. Look at the pipeline job's `errors`.
+
+The Deposit stays where it is until someone acts: unlocked, status `new`, with the files still in its workspace. Nothing is quarantined or deleted.
+
+<Aside type="caution">
+The sample scripts linked below don't make this check yet.
+</Aside>
 
 ## Updating a thesis
 
