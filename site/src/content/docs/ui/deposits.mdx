@@ -105,7 +105,7 @@ Some rows behave specially:
 * The **METS file** is a link that opens the document itself as XML. It cannot be selected or deleted.
 * The **`metadata` folder** is collapsed. Its row says how many files are in it, and the chevron expands it. These are [tool outputs](../../preservation-api/tool-outputs-and-pipelines), not content — you generally do not need to look at them, and you are not allowed to delete them.
 * Files that are a **tool report** (Brunnhilde's HTML report, for instance) are links that open the report in a new tab, rendered rather than downloaded.
-* A file that failed a **virus scan** shows a red ☣, and the page carries a red banner listing every such file.
+* A file that failed a **virus scan** shows a red ☣, and the page carries a red banner, "Files with viruses", listing every such file. Remove or replace them and run the pipeline again. They are preserved only if somebody [acknowledges each one](../import-jobs#files-with-a-virus), which the import job page asks you to do. In the list of pipeline runs, a run that found one says so beside its status.
 * The `objects` and `metadata` folders themselves, and `metadata/ad-hoc`, have no checkbox: they are part of the structure and cannot be removed.
 * A BagIt deposit says so in a line at the top of the table, and its BagIt files are hidden.
 

@@ -141,7 +141,7 @@ The outcome of the virus scan for this file.
 | Property | Description |
 |---|---|
 | `hasVirus` | Whether the scan found anything. |
-| `virusFound` | What it found, when it did. For a file that wasn't fully scanned, the ClamAV limit it stopped at. |
+| `virusFound` | What it found, when it did, exactly as ClamAV's log has it after the file name. That includes a leading space: `" Eicar-Test-Signature FOUND"`. The `infected` lists on an Import Job and a pipeline job give it trimmed. For a file that wasn't fully scanned, the ClamAV limit it stopped at. |
 | `notScanned` | True when ClamAV gave up on the file at one of its limits, such as any file over 2 GB. The file is then neither clean nor infected, and `hasVirus` is false. |
 | `virusDefinition` | The virus definition version the scan ran with — what the check is worth is a function of when the definitions were from. |
 

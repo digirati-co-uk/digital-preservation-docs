@@ -136,6 +136,8 @@ You can of course generate this JSON manually. It is not required that the `id` 
 | `binariesToPatch` | Binaries to be updated from keys in S3. The `id` gives the URI of the Binary to be patched, which must already exist. Otherwise as `binariesToAdd`. |
 | `containersToRename` | See [Renames](#renames). |
 | `binariesToRename` | See [Renames](#renames). |
+| `notScanned` | Set by the API on a generated diff: the URIs of the Binaries to add or patch that the virus scan didn't finish, because ClamAV stopped at one of its limits (any file over 2 GB is one). They are neither clean nor infected. Absent when there are none. The API preserves them like any other file; the UI asks a person to confirm first. |
+| `infected` | Set by the API: the Binaries to add or patch in which the virus scan found something. Each entry has the Binary's `id`, the file's `path` in the Deposit, `virusFound` and the file's `digest`; and `acknowledgedBy` and `acknowledged` once somebody has acknowledged it. Absent when there are none. A value you send is ignored. See [Files with a virus](#files-with-a-virus). |
 
 `created`, `createdBy`, `lastModified` and `lastModifiedBy` are the [common resource properties](../overview#common-properties). `lastModifiedBy` is always overwritten with the identity the API resolved for you. `createdBy` is only filled in if you leave it out — one you supply is kept, and is what is stored and passed on to the Storage API.
 
@@ -234,6 +236,7 @@ Beyond the Deposit checks at the top of this page, the posted job has to be the 
 | `archivalGroup` names a different Archival Group from the Deposit's | `400 Bad Request`, naming both. Compared by repository path, so naming the group on the Storage API host is not a mismatch |
 | A Binary to add or patch has an `origin` outside the Deposit's `files` location | `400 Bad Request`, naming the offending origin |
 | The Deposit is locked by somebody else | `409 Conflict` |
+| A Binary to add or patch has a virus recorded against its file, and nobody has acknowledged that file | `422 Unprocessable Content`, naming the files. See [Files with a virus](#files-with-a-virus) |
 
 You do not need to hold a [lock](../deposits#locking-a-deposit) to run a job; you just can't run one against a Deposit somebody else has locked.
 
@@ -248,6 +251,86 @@ The Storage API allows only one active Import Job per Archival Group. If another
   href="https://github.com/digirati-co-uk/digital-preservation-docs/blob/main/preservation-docs-client/p08_import_jobs/execute_diff.py"
   description="Posts the diff reference and prints the result that comes back."
 />
+
+### Files with a virus
+
+**The API won't preserve a file in which a virus was found, until somebody who is allowed to has acknowledged that file.**
+
+The diff tells you first. If the [pipeline](../tool-outputs-and-pipelines) or the Deposit's own METS recorded a virus against a file the job would add or patch, the diff lists it:
+
+```json
+{
+  "infected": [
+    {
+      "id": "https://preservation.example/repository/etheses/12345/objects/thesis.pdf",
+      "path": "objects/thesis.pdf",
+      "virusFound": "Eicar-Test-Signature FOUND",
+      "digest": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+    }
+  ]
+}
+```
+
+A file counts as infected if either the Deposit's own scan output or its METS records a virus against it.
+
+Post a job that has one, and the answer is `422`, naming the files nobody has acknowledged and what was found:
+
+> A virus was found in 1 file(s) this import job would preserve, and 1 of them haven't been acknowledged: objects/thesis.pdf (Eicar-Test-Signature FOUND). Remove or replace them in the deposit and run the pipeline again, or, to preserve them as they are, acknowledge them first: POST them to the deposit's infectedfiles/acknowledgements.
+
+Usually the right answer is the first one: take the file out.
+
+#### Acknowledging an infected file
+
+The Import Job has nothing to say about this. An Import Job describes what changes in the repository; the virus is a fact about a file in the Deposit, and so is the decision to keep it. So you acknowledge on the Deposit, naming each file and what was found, as the diff gave them:
+
+```
+POST /deposits/e56fb7yg/infectedfiles/acknowledgements
+```
+
+```json
+[
+  {
+    "path": "objects/thesis.pdf",
+    "virusFound": "Eicar-Test-Signature FOUND",
+    "digest": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+  }
+]
+```
+
+`digest` is optional. Send the one the diff gave you and you are held to it: if the file has been replaced since, the answer is `422`. Leave it out and you acknowledge whatever content is at that path now. Either way, the content's digest is what is recorded.
+
+The response is every acknowledgement the Deposit has, and `GET` on the same address returns the same list:
+
+```json
+[
+  {
+    "path": "objects/thesis.pdf",
+    "virusFound": "Eicar-Test-Signature FOUND",
+    "digest": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+    "acknowledgedBy": "https://preservation.example/agents/tom",
+    "acknowledged": "2026-12-09T18:02:50Z"
+  }
+]
+```
+
+Then post the Import Job as you would any other. The diff, and the job that runs, show `acknowledgedBy` and `acknowledged` on each file in `infected`.
+
+| | |
+|---|---|
+| **Who may acknowledge** | A signed-in person. A machine client only if its [known client](../authentication#being-a-known-client) entry has `allowInfectedFiles`, which is off unless set. Anyone else gets `403 Forbidden`. |
+| **What you can acknowledge** | Only a file in the Deposit that has that detection recorded against it now. Anything else is `422`: a clean file, a file that isn't there, or a `virusFound` that isn't what the scan found. You can't acknowledge in advance. Nor a file replaced since it was scanned, whose content the platform can't pin down: run the pipeline again first. |
+| **What it covers** | That content, at that path, with that detection. If a later scan finds another infected file, or something different in the same file, or the file is replaced with different content, the job is refused again until that is acknowledged too. |
+| **A locked Deposit** | If somebody else holds the [lock](../deposits#locking-a-deposit), `409 Conflict`, as for running the job. |
+| **Acknowledging twice** | Changes nothing. The first record stands, with who made it. |
+| **Who then runs the job** | Anyone who could run it otherwise. The decision is the acknowledgement, and it's on record; the job doesn't have to come from the same caller. |
+| **How long it's kept** | For good. Like the rest of what the platform records about a Deposit, it outlives the Deposit's files. |
+
+Three more things to know:
+
+- **`infected` is worked out by the API every time,** from the Deposit. One you send on a job you wrote yourself is ignored and replaced, `acknowledgedBy` included.
+- **On a job you wrote yourself, it goes by each Binary's `origin`,** the file the bytes come from, and not by its `id`. Giving an infected file another name in the repository doesn't make it a different file.
+- **Only files being added or patched count.** An infected file that is already preserved and unchanged doesn't block a later version.
+- **A file that wasn't fully scanned is different.** It's in `notScanned`, and the API preserves it without being asked.
 
 ## Suppressing the Activity Stream event
 

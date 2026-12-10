@@ -192,6 +192,7 @@ GET /deposits/e56fb7yg/pipelinerunjobs/hkbgyzjh9sep
 | `dateBegun` | When the job moved from `waiting` to `processing`. Null until then. |
 | `dateFinished` | When it moved to `completed` or `completedWithErrors`. Null until then. |
 | `errors` | A list of error objects, each with a `message`, or null when there are none. |
+| `infected` | The files in the Deposit that had a virus recorded against them when the run finished, each with its `path` and `virusFound`. That is what this run's scan found, and any detection already recorded by an earlier run or by the Deposit's own METS. Absent when there are none. **A run that finds a virus still ends `completed`,** so read this as well as `status`. |
 | `virusDefinition` | Reserved; always null. The virus definition that a scan actually ran with is on each file's [`VirusScanMetadata`](../deposit-files#virusscanmetadata), which is where you want it anyway. |
 
 The `created` / `createdBy` / `lastModified` / `lastModifiedBy` properties common to every resource are also present. `created` is when the job was submitted, which is earlier than `dateBegun`.
@@ -206,7 +207,7 @@ The `created` / `createdBy` / `lastModified` / `lastModifiedBy` properties commo
 
 3. **`metadataCreated`** — the tools have finished and their output has been uploaded back into the deposit, but the METS has not been written yet.
 
-4. **`completed`** — everything finished, including adding the objects to the METS. Recording this state releases the lock.
+4. **`completed`** — everything finished, including adding the objects to the METS. Recording this state releases the lock. It doesn't mean the files are clean: a scan that found a virus worked, and the job lists what it found in `infected`.
 
 5. **`completedWithErrors`** — it stopped. `errors` says why.
 
