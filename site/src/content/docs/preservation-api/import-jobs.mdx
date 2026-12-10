@@ -318,7 +318,7 @@ Then post the Import Job as you would any other. The diff, and the job that runs
 | | |
 |---|---|
 | **Who may acknowledge** | A signed-in person. A machine client only if its [known client](../authentication#being-a-known-client) entry has `allowInfectedFiles`, which is off unless set. Anyone else gets `403 Forbidden`. |
-| **What you can acknowledge** | Only a file in the Deposit that has that detection recorded against it now. Anything else is `422`: a clean file, a file that isn't there, or a `virusFound` that isn't what the scan found. You can't acknowledge in advance. |
+| **What you can acknowledge** | Only a file in the Deposit that has that detection recorded against it now. Anything else is `422`: a clean file, a file that isn't there, or a `virusFound` that isn't what the scan found. You can't acknowledge in advance. Nor a file replaced since it was scanned, whose content the platform can't pin down: run the pipeline again first. |
 | **What it covers** | That content, at that path, with that detection. If a later scan finds another infected file, or something different in the same file, or the file is replaced with different content, the job is refused again until that is acknowledged too. |
 | **A locked Deposit** | If somebody else holds the [lock](../deposits#locking-a-deposit), `409 Conflict`, as for running the job. |
 | **Acknowledging twice** | Changes nothing. The first record stands, with who made it. |
