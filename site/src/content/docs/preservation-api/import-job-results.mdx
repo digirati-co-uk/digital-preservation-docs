@@ -103,8 +103,11 @@ A job that fails after it has been accepted reports the failure here rather than
 | "Archival Group was null for update" | `isUpdate` was true but there is nothing at that path. |
 | "Archival Group does not have a name" | A new Archival Group needs `archivalGroupName`. |
 | "Binary ID is null" | A Binary in one of the operation lists has no `id`. |
+| "(TX) Unable to commit Fedora transaction…", "The importer stopped during the commit…", or anything that points to `wedged-archival-group.md` | The job failed while saving the new version, or the importer stopped part-way through saving it. Whether the version was saved may not be known, and the Archival Group may need checking before anything else is imported to it. |
 
-Nothing was changed in the repository, so the fix is to correct the job — reactivating the Deposit if you need to — and run it again.
+For the first four, nothing was changed in the repository, so the fix is to correct the job — reactivating the Deposit if you need to — and run it again.
+
+For a failure during the commit, **don't run it again straight away.** Ask whoever runs the platform to check the Archival Group first, and give them the job's errors: they name the state to check for. Running it again before then can fail in a way that hides what happened.
 
 ## Listing the results for a Deposit
 

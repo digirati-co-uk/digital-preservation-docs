@@ -75,7 +75,7 @@ Only files in the current version of an Archival Group can be requested.
 GET /downloads/yx3pvr68qzmb
 ```
 
-Poll the request until its `status` is `ready`. For most files that takes a second or two.
+Poll the request until its `status` is `ready`. For most files that takes a second or two. A file over 5 GB is copied in parts and checked afterwards, so it takes minutes, and longer the larger it is.
 
 | `status` | Meaning |
 |---|---|

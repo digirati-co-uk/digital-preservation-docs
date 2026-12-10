@@ -325,7 +325,7 @@ Then post the Import Job as you would any other. The diff, and the job that runs
 | **Who then runs the job** | Anyone who could run it otherwise. The decision is the acknowledgement, and it's on record; the job doesn't have to come from the same caller. |
 | **How long it's kept** | For good. Like the rest of what the platform records about a Deposit, it outlives the Deposit's files. |
 
-Three more things to know:
+Four more things to know:
 
 - **`infected` is worked out by the API every time,** from the Deposit. One you send on a job you wrote yourself is ignored and replaced, `acknowledgedBy` included.
 - **On a job you wrote yourself, it goes by each Binary's `origin`,** the file the bytes come from, and not by its `id`. Giving an infected file another name in the repository doesn't make it a different file.

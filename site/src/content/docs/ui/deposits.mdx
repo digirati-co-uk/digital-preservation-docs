@@ -183,11 +183,22 @@ Those two are not the same thing, and the difference survives into the preserved
 
 An instance can configure a [statement profile](../../mets/derived-access-conditions), as Leeds does. The dialogue then changes:
 
-**Statement** (at Leeds, **Copyright Statement**) replaces the rights statement dropdown. It's a single choice from the instance's own statements, grouped by category, with *(inherit from parent)* to clear the item's own value. It's inherited like the restriction. The chosen statement's description appears beneath it. You don't choose a rights statement: the platform writes the one the statement implies.
+**Statement** (at Leeds, **Copyright Statement**) replaces the rights statement dropdown. It's a single choice from the instance's own statements, grouped by category, with *(inherit from parent)* to clear the item's own value. It's inherited like the restriction. The chosen statement's description appears beneath it, with its key and its identifiers in other systems (at Leeds, the EMu SPRIG and IRN). A link under it, **What each statement means and produces**, opens the [Access conditions page](#the-access-conditions-page) in a new tab. You don't choose a rights statement: the platform writes the one the statement implies.
 
 **Derived conditions** (at Leeds, the **Access Tier**) — you never choose these. The dialogue recomputes them as you change the restriction and statement, and marks them *(computed)*, so you can see the consequence of a decision before saving. If you set the item back to *(inherit from parent)*, it shows what the item will have from what it inherits. An item with no access conditions on it or above it gets no tier, and the dialogue says so. Every save recomputes the whole document, so changing a folder's restriction changes the tier of everything below it.
 
 **Preview IIIF rights** shows what a IIIF manifest will say for the item: the `rights` URI and the `requiredStatement` text for its effective statement, and which statement that is when it's inherited. **Preview METS access conditions**, at the end of the dialogue, shows the `mods:accessCondition` elements the item will carry after saving, with a note on each computed one. Nothing in either preview is saved, and the IIIF text is never written to METS.
+
+#### The Access conditions page
+
+**Access conditions**, in the side menu, is a read-only reference for the instance's access condition profile, for anyone choosing values or explaining them. It shows the profile's name and version, then:
+
+- **Try it:** choose a restriction and a statement, and see the derived conditions, the rights statement, the public text and the `mods:accessCondition` elements a save would write. The matching cell of the matrix is outlined.
+- **The matrix** each derived condition is worked out from: restrictions against categories, including the rows and columns for "nothing set" and "a value the profile doesn't know".
+- **The statements,** with their keys, identifiers in other systems, when to use each, and what each produces at each restriction.
+- **What is written to the METS:** the keys and identifiers for each kind of value.
+
+**Print or save as PDF** prints it without the top bar and side menu, and **Download statements (CSV)** gives the statements table as a spreadsheet. It's worked out from the same profile, by the same code, as the METS the dialogue writes, so it can't disagree with a save. On an instance with no statement profile, it's a short page listing the restrictions and rights statements.
 
 #### How inheritance works
 
