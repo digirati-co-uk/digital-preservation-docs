@@ -70,6 +70,11 @@ Around that:
 
 ## 2. What Fedora 6.5.1 actually does
 
+> **Rechecked against Fedora 7.1.0 on 10 December 2026** ([digital-preservation#452](https://github.com/digirati-co-uk/digital-preservation/issues/452)):
+> - **What was checked:** tag `fcrepo-7.1.0`, `fcrepo-storage-ocfl` 7.1.0 and ocfl-java 2.2.3.
+> - **The result:** everything below still holds for 7.1.0, except where 2.7 says otherwise. The code it describes barely changed: storage-ocfl has one source change, ocfl-java's commit and S3 code none, and the transaction and lock code none in behaviour.
+> - **The links** still point at 6.5.1's source.
+
 ### 2.1 During the transaction, nothing reaches S3
 
 - **Every write is staged on Fedora's local disk.** A binary `PUT` copies the request body into a
@@ -208,18 +213,32 @@ test (2,797 files) passed, so this is a margin, not an observed failure.
 
 | Change | What it does | Released in |
 |---|---|---|
-| [FCREPO-4084](https://github.com/fcrepo/fcrepo/pull/2309), "Ocfl java s3 5gb issue" (fcrepo#2309) | Turns on multipart for the Netty client, so a `CopyObject` over 5 GB works (as `UploadPartCopy`). That matters for the mutable-head path, not ours | 6.5.2; on `main` after 7.0.0 |
-| [fcrepo#2314](https://github.com/fcrepo/fcrepo/pull/2314) | Rewires `timeout.connection.seconds` to the TCP connect timeout. The acquisition timeout falls back to the AWS SDK default: **10 seconds, and no longer configurable** | 6.5.2; on `main` after 7.0.0 |
-| [fcrepo#2327](https://github.com/fcrepo/fcrepo/pull/2327), backported as [#2328](https://github.com/fcrepo/fcrepo/pull/2328) | Restores a configurable acquisition timeout, `fcrepo.ocfl.s3.timeout.acquisition.seconds`, default 60. Upstream describes #2314's effect as a regression that users on 6.5.2 hit during commits under load | `main` (24 August 2026) and `6.5-maintenance` (9 October 2026). **Not yet released** (still so at 10 November 2026); it would be in a 6.5.3 |
+| [FCREPO-4084](https://github.com/fcrepo/fcrepo/pull/2309), "Ocfl java s3 5gb issue" (fcrepo#2309) | Turns on multipart for the Netty client, so a `CopyObject` over 5 GB works (as `UploadPartCopy`). That matters for the mutable-head path, not ours | 6.5.2 and 7.1.0 |
+| [fcrepo#2314](https://github.com/fcrepo/fcrepo/pull/2314) | Rewires `timeout.connection.seconds` to the TCP connect timeout. The acquisition timeout falls back to the AWS SDK default: **10 seconds, and no longer configurable** | 6.5.2 and 7.1.0 |
+| [fcrepo#2327](https://github.com/fcrepo/fcrepo/pull/2327), backported as [#2328](https://github.com/fcrepo/fcrepo/pull/2328) | Restores a configurable acquisition timeout, `fcrepo.ocfl.s3.timeout.acquisition.seconds`, default 60. Upstream describes #2314's effect as a regression that users on 6.5.2 hit during commits under load | **7.1.0** (26 November 2026). Also on `6.5-maintenance` (9 October 2026), but not in a 6.5.x release: 6.5.3 isn't out at 10 December 2026 |
+
+**From 7.1.0, the acquisition wait has its own property,** `fcrepo.ocfl.s3.timeout.acquisition.seconds`, and the connection property is only the TCP connect timeout. So #442's 300 seconds has to be set on the acquisition property on 7.1.0. uol-dlip/preservation-ops#97 does that for dev.
 
 **So 6.5.2 is likely worse for us than 6.5.1.** It cuts the small-file acquisition window from 60
 seconds to a fixed 10, which is exactly our many-files case, and its other S3 change is for a path we
-don't use. We should skip 6.5.2 (T4). The releases worth moving to are 6.5.3, or a 7.x release that
-includes #2327 (section 7, T14).
+don't use. We should skip 6.5.2 (T4). The releases worth moving to are 6.5.3 (not released), or
+7.1.0, which includes #2327 (section 7, T14).
 
-**For [RFC 009](009-large-files.md):** files over 5 GB go through the CRT transfer manager at commit.
-On the Fedora side, nothing here should stop them, on 6.5.1 or on 7.0.0. That's inferred from the
-code and untested, so T14's test includes a file over 5 GB.
+**For [RFC 009](009-large-files.md), and why 7.0.0 is ruled out:** files of 8 MiB or more, including any
+over 5 GB, go through the CRT transfer manager at commit.
+
+- **On 6.5.1 this works.** A 10 GiB file committed in 43.5 seconds
+  ([digital-preservation#492](https://github.com/digirati-co-uk/digital-preservation/issues/492), 3 December 2026).
+- **On 7.0.0 it fails, for every file of 8 MiB or more, including a file over 5 GB.**
+  - **The cause:** the 7.0.0 release ships `aws-crt-0.30.0` (pulled in by `ocfl-java-aws`) with AWS SDK 2.42.5. The SDK's CRT client needs a class that 0.30.0 lacks, and 7.0.0 always builds that client (`OcflPersistenceConfig`, `S3AsyncClient.crtBuilder()`), with no setting to avoid it.
+  - **The `PUT` succeeds,** because the file is only staged. **The commit then fails with `409`:** `ClassNotFoundException: software.amazon.awssdk.crt.s3.S3MetaRequestOptions$ResponseFileOption`, then `Failed to move files … into …/v1`.
+  - Fedora rolls back cleanly and leaves nothing in S3.
+  - **Seen on dev on 10 December 2026** with the same 10 GiB file: T14's G4, on [#452](https://github.com/digirati-co-uk/digital-preservation/issues/452). Upstream it's [fcrepo/fcrepo#2359](https://github.com/fcrepo/fcrepo/issues/2359).
+  - **So 7.0.0 can't be used for real content.** This section previously said that nothing should stop large files on 7.0.0. That was inferred from the code, and it was wrong.
+- **7.1.0 fixes it,** with `aws-crt-0.50.1` and SDK 2.59.9. On dev:
+  - the same 10 GiB file committed in 48.7 seconds;
+  - the 38.7 GB deposit of 2,796 files committed in 1,546 seconds (1,557 on 6.5.1);
+  - every SHA-256 verified.
 
 ## 3. Is one transaction per import the right model?
 
@@ -418,6 +437,8 @@ upgrade when one is released. Section 7.5 says why waiting (C) isn't a plan. Tak
 appears and Fedora 7 work has to wait a long time.
 
 ### 7.5 Upstream at 10 November 2026: is waiting for a later 7.x viable?
+
+> **Update, 10 December 2026:** Fedora **7.1.0** was released on 26 November 2026. It includes #2327, #2331, and the fix for 7.0.0's large-file bug (section 2.7). T14 now targets 7.1.0 ([digital-preservation#452](https://github.com/digirati-co-uk/digital-preservation/issues/452)). The assessment below is as written on 10 November.
 
 **Releases.** Nothing new since this section was written.
 - The latest releases are still **7.0.0** (16 April 2026) and **6.5.2** (16 July 2026).
