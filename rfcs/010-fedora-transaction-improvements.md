@@ -392,6 +392,13 @@ and for ETags returned from `PATCH` and `PUT`.
 - **Metrics:** a Prometheus endpoint (`fcrepo.metrics.enabled`), including HikariCP pool metrics. That
   would show exactly the things T3, T5 and T8 have to reason about: database pool use during a commit,
   and request timings.
+  *Update, 14 December 2026:* on dev with 7.1.0, these metrics go to CloudWatch (namespace
+  `DLIP/Fedora`), through a collector sidecar in Fedora's task
+  ([preservation-ops#99](https://github.com/uol-dlip/preservation-ops/pull/99)). The endpoint is
+  `/fcrepo/rest/prometheus`, behind Fedora's Basic auth. What we keep:
+  - the HikariCP pool (`HikariPool-1`: active, idle, pending, max, timeouts, and the slowest acquire);
+  - OCFL session timings by operation;
+  - the slowest call to each of Fedora's database indexes (`fcrepo.db`, by index and operation).
 - **Faster reindexing** (FCREPO-4063). This matters for T9's recovery cases, and for any rebuild.
 - **Fewer database calls per `GET`/`HEAD`** (FCREPO-4073). This helps the slow reads of very wide
   Archival Groups ([#244](https://github.com/digirati-co-uk/digital-preservation/issues/244)).
