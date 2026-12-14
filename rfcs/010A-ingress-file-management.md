@@ -245,6 +245,21 @@ Before production adoption, implement and test coordinated capacity reservations
 must defer or explicitly reject work when capacity cannot be reserved; it must not discover
 the limit by filling the filesystem halfway through an import.
 
+*Update, 14 December 2026:*
+- **Measured on dev** ([#461](https://github.com/digirati-co-uk/digital-preservation/issues/461),
+  [#568](https://github.com/digirati-co-uk/digital-preservation/pull/568)): Fedora stages the
+  content's size plus about 0.1%, and doesn't double it at commit. It frees staging partway
+  through the commit, and after a failed or expired transaction.
+- **Implemented** in [#569](https://github.com/digirati-co-uk/digital-preservation/pull/569), with
+  [#446](https://github.com/digirati-co-uk/digital-preservation/issues/446)'s concurrent imports. That
+  PR is in review.
+  - **Admission:** before its transaction opens, a job reserves its estimate against a configured
+    budget, under a Postgres advisory lock.
+  - **If it doesn't fit:** it is deferred, oldest first, or rejected at once if it could never fit.
+  - **Release:** the reservation is released when the job ends.
+- **Fedora-fetched content** (this RFC's delivery options) is still staged by Fedora, so the same
+  estimate applies to it.
+
 Keep commit-time digest verification enabled for the comparison. Changing it at the same time
 would confound the measurements and introduce a separate integrity decision.
 
