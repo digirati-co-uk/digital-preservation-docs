@@ -40,9 +40,10 @@ Read in this order:
 </Steps>
 
 <Aside type="caution">
-One rule catches everyone eventually: a Deposit is good for exactly **one** Import Job. Once a job
-has run from it, that Deposit is finished — generating another diff from it answers `409`. Each new
-version starts with a new Deposit.
+One rule catches everyone eventually: a Deposit is good for exactly **one** successful Import Job. Once a
+job has been sent from it, generating another diff from it answers `409`, while that job is waiting or
+running and for good once it has succeeded. Only a job that fails (`completedWithErrors`) lets you try
+again from the same Deposit. Each new version starts with a new Deposit.
 </Aside>
 
 ## Bringing content in
@@ -105,3 +106,5 @@ Some of these workflows are for consumers who *manage and supply their own METS 
 Every sample on these pages assumes you have credentials for a hosted instance of the platform and can write to the S3 bucket its Deposits live in. See [Authentication](../../preservation-api/authentication), and check your connection with `GET /whoami` before anything else.
 
 One more thing worth knowing early, because it shapes every workflow: **a Deposit is good for one successful Import Job.** It is a working area and then a record of what was done with it. To make another change, make another Deposit.
+
+Two other things can stop a job you post in any of these workflows, both with `409 Conflict`. If somebody else holds the [lock](../../preservation-api/deposits#locking-a-deposit) on the Deposit, the job is refused; you don't need a lock yourself to run one. And only one job at a time may change an Archival Group: while another job for the same Archival Group is waiting or running, from any Deposit, yours is refused. See [What the API checks](../../preservation-api/import-jobs#what-the-api-checks).

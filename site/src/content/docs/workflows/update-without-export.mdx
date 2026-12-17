@@ -86,7 +86,8 @@ That **still exports the METS file**, but no other files. And that is what makes
          "origin": "s3://working-bucket/deposits/bb7c8mast5/objects/my-new-file.png",
          "contentType": "image/png",
          "size": 449518,
-         "digest": "1587a18ce3567215bfba9d0866b9e05e548b0ba70ab1b6e001a96a2f0e95c7f3"
+         "digest": "1587a18ce3567215bfba9d0866b9e05e548b0ba70ab1b6e001a96a2f0e95c7f3",
+         "digestSources": "observed: S3"
        }
      ],
      "containersToDelete": [],
@@ -99,7 +100,8 @@ That **still exports the METS file**, but no other files. And that is what makes
          "origin": "s3://working-bucket/deposits/bb7c8mast5/mets.xml",
          "contentType": "application/xml",
          "size": 3278,
-         "digest": "2274bfad9b5420043fc62c6c34441ae436a0caab12d8a62a4679f4dfb2599e53"
+         "digest": "2274bfad9b5420043fc62c6c34441ae436a0caab12d8a62a4679f4dfb2599e53",
+         "digestSources": "observed: S3"
        }
      ],
      "containersToRename": [],
@@ -108,6 +110,8 @@ That **still exports the METS file**, but no other files. And that is what makes
    ```
 
    This is worth reading before you run it. An empty `binariesToDelete` is the reassurance you came for: the diff has understood that the 999 files you didn't upload are still part of the object.
+
+   `digestSources` says where each file's SHA256 came from; see [ImportJob properties](../../preservation-api/import-jobs#importjob-properties). Two more lists appear only when they have something in them. `notScanned` names files the virus scan didn't finish, which are preserved anyway. `infected` names files in which a virus was found, and the job won't run until each one has been [acknowledged](../../preservation-api/import-jobs#files-with-a-virus).
 
 4. ### POST the job back
 
@@ -138,7 +142,7 @@ That **still exports the METS file**, but no other files. And that is what makes
 </Steps>
 
 <Aside type="note" title="When the diff does want to delete everything">
-If you see a diff full of deletions, the usual cause is a Deposit created against an Archival Group that has **no** METS file — or one the platform couldn't read. Without it there is nothing to tell the diff about the files you didn't upload, so it concludes they have gone. In that situation, either export in full, or write the [Import Job yourself](../custom-import-job).
+If you see a diff full of deletions, the METS in the Deposit doesn't list the files you didn't upload, so the diff concludes they have gone. There are two usual causes. The Archival Group's METS may be one the platform couldn't read. Or the Archival Group has **no** METS file, and the Deposit was made with template `None`, so nothing describes the rest of the object. (With a template, as in step 1, a missing METS is not a problem: the platform generates one from the Archival Group's own folders and files when it makes the Deposit.) In that situation, either export in full, or write the [Import Job yourself](../custom-import-job).
 </Aside>
 
 <LinkCard

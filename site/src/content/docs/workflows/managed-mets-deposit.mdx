@@ -71,7 +71,9 @@ Every METS-editing step below needs a METS file whose `mets:agent` says the plat
    GET /deposits/e56fb7yg/pipelinerunjobs
    ```
 
-   A list of results, newest run last. Each carries a `status`, which moves through `waiting` → `processing` → `metadataCreated` → `completed` (or `completedWithErrors`). `metadataCreated` means the tools have run but their output has not yet been uploaded back into the Deposit; wait for `completed`.
+   A list of results, newest run last. Each carries a `status`, which moves through `waiting` → `processing` → `metadataCreated` → `completed` (or `completedWithErrors`). `metadataCreated` means the tools have run and their output is back in the Deposit, but the METS has not been written yet; wait for `completed`.
+
+   `completed` means the run worked, not that the files are clean. A scan that found a virus still ends `completed`, and the run lists what it found in `infected`. A file the virus scan didn't finish, such as any file over 2 GB, is neither clean nor infected: its scan result says `notScanned`. See [Job states](../../preservation-api/tool-outputs-and-pipelines#job-states).
 
    The individual job is at `GET /deposits/e56fb7yg/pipelinerunjobs/<jobId>`.
 
@@ -152,6 +154,8 @@ Every METS-editing step below needs a METS file whose `mets:agent` says the plat
    ```
 
    And poll the [ImportJobResult](../../preservation-api/import-job-results) until it reaches `completed`. The object is preserved as `v1`, with its characterisation metadata inside its METS, where a future reader of the OCFL object can find it without the platform.
+
+   If the pipeline found a virus, this POST is refused with `422` and names the files. Take them out of the Deposit (step 7), or replace them and run the pipeline again; or, if they are to be preserved as they are, have somebody who is allowed to [acknowledge](../../preservation-api/import-jobs#acknowledging-an-infected-file) each one first. To see them before you post, `GET /deposits/e56fb7yg/importjobs/diff` and read its `infected` list; its `notScanned` list names the files that weren't fully scanned, which are preserved without being asked.
 
 </Steps>
 

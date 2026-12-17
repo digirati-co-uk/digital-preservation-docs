@@ -91,17 +91,24 @@ The `id` properties of the Containers and Binaries listed must belong to the tar
 
 | | |
 |---|---|
-| `deposit` | Required, and must be the Deposit you are POSTing to. Without it the job is `400 Bad Request`. |
-| `archivalGroup` | Required — and *not* checked against the Deposit's own. The job runs against whatever it names, so a mistake here writes to a different object and reports success. Set it deliberately. |
+| `deposit` | Required, and must be the Deposit you are POSTing to. Without it, or with a different one, the job is `400 Bad Request`. |
+| `archivalGroup` | Required, and must be the Deposit's own `archivalGroup`. A different one is `400 Bad Request`, naming both. |
 | `isUpdate` | State it explicitly. False against an object that exists, or true against one that doesn't, fails the job once it is running. |
 | `archivalGroupName` | Required when `isUpdate` is false. A new Archival Group has to be given a name. |
 | `origin` | Every Binary in `binariesToAdd` and `binariesToPatch` must have an origin inside the Deposit's `files` location. An origin anywhere else is `400 Bad Request`. |
 | `digest` | Required, unless the platform can get a SHA256 for that file from the METS or from S3 object metadata. On a hand-written job, supply it. |
 | `contentType` | Supply it on every Binary you add or patch. Nothing rejects a job without one: the header is simply omitted and the binary is stored with whatever the repository defaults to. |
-| `id` slugs | Use only the [permitted characters](../../preservation-api/overview#paths-and-names) in every path segment. Only two things are checked on this path — a null `id`, and a `#` in one — so an unusable slug is left to the repository to refuse, or not. |
+| `id` | Every Container and Binary in the job needs one, as an absolute URI inside the Archival Group (not the Archival Group itself). Anything else is `400 Bad Request`. |
+| `id` slugs | Use only the [permitted characters](../../preservation-api/overview#paths-and-names) in every path segment. The last segment of each Container and Binary you add or rename is checked, and one that breaks the rules is `400 Bad Request`, naming it. |
 | `binariesToDelete`, `containersToDelete` | `id` is the only property needed. A Container must be empty already, or contain only Binaries deleted in the same job. |
 
 `sourceVersion` on a hand-written job is informational; the platform works out for itself which version it is changing at the moment it changes it.
+
+A hand-written job also meets the same checks as any other (see [What the API checks](../../preservation-api/import-jobs#what-the-api-checks)). Three can surprise you:
+
+- **A file with a virus.** If a virus was recorded against the file a Binary's `origin` points at, and that Binary is being added or patched, the job is `422 Unprocessable Content` until somebody has acknowledged the file. See [Files with a virus](../../preservation-api/import-jobs#files-with-a-virus).
+- **Somebody else's lock.** If somebody else holds the [lock](../../preservation-api/deposits#locking-a-deposit) on the Deposit, the job is `409 Conflict`.
+- **One job at a time.** If another job for the same Archival Group is still waiting or running, from this Deposit or any other, yours is `409 Conflict`. Wait for it to finish, then post yours again.
 
 <Aside type="caution" title="Nothing checks that the METS agrees">
 A diff is generated from the METS, so it is consistent with it by construction. A job you write yourself is not: if you add a Binary to the object and forget to patch the METS that describes the object's contents, the platform will do exactly as it was told and the preserved object will be internally inconsistent. Patching the METS alongside the content is on you.
