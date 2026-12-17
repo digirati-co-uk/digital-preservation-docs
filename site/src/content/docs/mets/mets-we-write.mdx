@@ -46,6 +46,10 @@ metadata, logical structure, file links and a complete example are on the
 
 - Creating a Deposit from a template writes a skeleton `mets.xml` at the deposit root (or at
   `data/mets.xml` for the `BagIt` template).
+- Creating a Deposit from a template against an Archival Group that already exists but has **no** METS
+  file generates one from the Archival Group itself: a div and a `mets:file` for each of its folders and
+  files, with the digest, size, content type and storage location the repository holds. This is only done
+  for the latest version; asking for an older one is refused with `400 Bad Request`.
 - Adding a file or folder to the deposit (via the Preservation API or UI) adds corresponding entries.
 - Deleting a file or folder removes its entries.
 - Running the pipeline (Brunnhilde/Siegfried, ClamAV, Exif tools) patches technical metadata into the
@@ -343,7 +347,8 @@ preserved.
 Media extents are written as PREMIS significant properties with these type names:
 
 - `ImageWidth`, `ImageHeight` — pixel dimensions (images and video)
-- `Duration` — audio/video duration
+- `Duration` — audio/video duration: ExifTool's printed value as it comes (`3:42`, `12.34 s`), or plain
+  seconds when the client asserts it
 - `Bitrate` — audio bitrate (from the Exif `AvgBitrate` tag)
 
 They can arrive from two directions — extracted from Exif tool output, or asserted by the client as extent
@@ -405,7 +410,9 @@ same amdSec as the file's techMD, with `MDTYPE="PREMIS:EVENT"` and the ID conven
   is read again. (Before August 2026 it was a locale-formatted date with no time, stamped at write time.)
 - `eventDetail` records the scanner and virus-definition versions.
 - `eventOutcome` is `Pass` or `Fail`; on `Fail`, `eventOutcomeDetail/eventOutcomeDetailNote` names the
-  virus found.
+  virus found. It is `Not scanned` when ClamAV skipped the file at one of its limits, such as any file over
+  2 GB ([#371](https://github.com/digirati-co-uk/digital-preservation/issues/371)): the file was neither
+  found clean nor found infected.
 
 #### Provenance events accumulate
 

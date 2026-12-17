@@ -50,9 +50,9 @@ structure so that consumers see the complete file list.
 
 ## Header information: name, agent, editability
 
-- The object's **name** is the first `mods:title` anywhere in the document, falling back to the first
-  `mods:name`. (In EPrints METS the MODS elements are not wrapped in `<mods:mods>`; the parser searches the
-  whole document, so this still works.)
+- The object's **name** is the first `mods:title` in the document's first `mods:mods`, falling back to the
+  first `mods:name` there. (In EPrints METS the MODS elements are not wrapped in `<mods:mods>`; when there is
+  no `mods:mods` at all, the parser searches the whole document, so this still works.)
 - The **agent** is the name of the first `mets:agent`.
 - The wrapper is flagged **editable** only when the agent is exactly
   `University of Leeds Digital Library Infrastructure Project`. Any other agent — `Archivematica`,
@@ -222,7 +222,9 @@ EPrints'; EPrints omits `mets:xmlData` entirely), the PREMIS content is handled 
 
 - **Digest**: from `premis:fixity` where the algorithm normalises to sha256 — `SHA256`, `sha256` and
   `SHA-256` are all accepted. Digests using other algorithms are ignored (the platform requires SHA256 for
-  import jobs).
+  import jobs). With the digest, the parser reads `premis:messageDigestOriginator`, if there is one: where
+  the digest came from, as the platform writes it (see
+  [the writer page](../mets-we-write#technical-metadata-amdsec--techmd--premis-object)).
 - **Size**: `premis:size`, in bytes.
 - **Format**: `premis:format` → `formatDesignation/formatName` (human-readable) and
   `formatRegistry/formatRegistryKey` where the registry is PRONOM (e.g. `fmt/353`). A file whose techMD
@@ -233,6 +235,12 @@ EPrints'; EPrints omits `mets:xmlData` entirely), the PREMIS content is handled 
 - **Storage location**: `premis:storage/premis:contentLocation`, parsed as a URI when present (this
   appears in METS the platform generates when exporting an Archival Group, recording the file's location
   in preservation storage). The parser expects at most one `contentLocation` in the techMD.
+
+<Aside type="caution" title="Known issue">
+Digests using other algorithms are meant to be ignored, but today a techMD with more than one
+`premis:fixity` (an MD5 and a SHA256, say) makes the whole METS file unreadable. This is
+[#583](https://github.com/digirati-co-uk/digital-preservation/issues/583).
+</Aside>
 
 Examples of all three third-party PREMIS variants:
 
@@ -350,8 +358,13 @@ Examples of all three third-party PREMIS variants:
 `premis:significantProperties` are read into extent metadata:
 
 - `ImageWidth` / `ImageHeight` → pixel dimensions (integers);
-- `Duration` → seconds. Both plain decimal (`2700`) and time-code (`00:45:00`, `00:35:09.5`) forms are
-  accepted.
+- `Duration` → seconds. Plain decimal (`2700`) and time-code (`00:45:00`, `00:35:09.5`) forms are accepted,
+  and so are the forms ExifTool prints, which is what the pipeline copies in: `12.34 s`, `3:42`,
+  `1 days 2:03:04`, and any of these followed by `(approx)`.
+
+An extent a person entered by hand is not here: it is in the file's MODS (see
+[Descriptive metadata from dmdSecs](#descriptive-metadata-from-dmdsecs)), and a measured value here always
+wins over it.
 
 ### Virus-scan events
 
@@ -377,7 +390,8 @@ highest occurrence found, so a rescanned file is never reported with its first s
 exact (case-insensitive) per candidate; containment matching was removed because it cross-talked between
 files whose IDs are prefixes of one another (`ADM_a` is contained in `ADM_a2`).
 
-The `premis:event` within yields: outcome (`Pass`/`Fail` — outcome `fail` means a virus was found), the
+The `premis:event` within yields: outcome (`Pass`/`Fail` — outcome `fail` means a virus was found — or
+`Not scanned`, when ClamAV skipped the file at one of its limits, so it is neither clean nor infected), the
 virus name from `eventOutcomeDetailNote`, the scanner/definitions from `eventDetail`, and the scan
 timestamp. See the [writer page](../mets-we-write#virus-scanning-digiprovmd--premis-event) for a full
 example.
@@ -404,6 +418,9 @@ carry a `DMDID`. From the MODS inside the dmdSec the parser reads:
   copyright statement and access tier, appear; a standard instance has none. The parser cannot know which
   types an instance uses, so a third party's other typed conditions land here too.
 - **Record identifiers**: every `mods:recordIdentifier`, with its `source` attribute.
+- **Extents entered by hand**: `mods:physicalDescription/mods:extent` elements marked `supplied="yes"`,
+  with `unit` `seconds`, `pixels wide` or `pixels high` (see
+  [the writer page](../mets-we-write-descriptive#extents-entered-by-hand)). Any other extent is ignored.
 - For logical divs, the **title**: `mods:title`, falling back to the div's `LABEL`.
 
 ## Logical structure
@@ -501,9 +518,10 @@ a `USE="ALTO"` file, the ALTO file is inferred to be a **transcript** of the ima
 
 ## Effective metadata inheritance
 
-Raw values only tell you what a div explicitly asserts. Consumers (validation, the iiif-builder) need to
-know what applies to each file *after inheritance*, so the parser computes **effective** access
-restrictions, rights statement and record info for every file, directory and logical range. The rules:
+Raw values only tell you what a div explicitly asserts. Consumers (validation, the
+[IIIF projection](../../preservation-api/iiif)) need to know what applies to each file *after inheritance*,
+so the parser computes **effective** access restrictions, rights statement and record info for every file,
+directory and logical range. The rules:
 
 **Access restrictions and rights (physical files and directories):**
 
