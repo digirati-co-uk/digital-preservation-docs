@@ -62,6 +62,15 @@ and keeps the METS up to date), or `BagIt` (the same, inside a BagIt `data/` dir
 
 See [Deposits](../../preservation-api/deposits) and [Deposit files](../../preservation-api/deposit-files).
 
+## Lock
+
+A marker on a Deposit saying who is working on it (`lockedBy`). It doesn't stop anyone writing to the
+Deposit's storage, but while it is held the API refuses changes to the Deposit from anyone else:
+patches, deletion, METS edits and Import Jobs. Running the pipeline takes a lock, and anybody can
+release one.
+
+See [Locking a Deposit](../../preservation-api/deposits#locking-a-deposit).
+
 ## METS
 
 The XML file at the root of an Archival Group that models the digital object: its files, their
@@ -74,6 +83,17 @@ remove files, set metadata, define logical structure) or **unmanaged** (a third 
 the platform reads it but will not modify it).
 
 See the [METS section](../../mets/overview) and [Editing METS](../../preservation-api/editing-mets).
+
+## Access conditions
+
+What the METS records about who may see a file or folder, and on what terms: an access restriction and
+a rights statement (or, on an instance set up for it, a statement from which further conditions are
+derived). A file or folder without its own inherits them from the folders above it. The platform records
+them and passes them on, in its IIIF Manifests for instance; delivery systems downstream act on them.
+
+See [Access restrictions](../../mets/mets-we-write-descriptive#access-restrictions),
+[Statements and derived access conditions](../../mets/derived-access-conditions), and
+[setting them in the UI](../../ui/deposits#access-conditions-rights-and-record-identifiers).
 
 ## Import Job
 
@@ -104,6 +124,15 @@ them. An Export is asynchronous, and you track it by fetching the Deposit: it si
 
 See [Exports](../../preservation-api/exports).
 
+## Download
+
+Getting one preserved file out of the repository, rather than a whole Archival Group. You request it;
+the platform copies the file to a separate downloads area and gives you short-lived links to the copy.
+The copy is removed after a while (seven days by default); the record of the request is kept. Only
+callers with a role the instance names may download. By default no role is named, so nobody can.
+
+See [Downloads](../../preservation-api/downloads).
+
 ## Versions
 
 Every successful Import Job creates a new version of the Archival Group: `v1`, `v2`, `v3` and so on,
@@ -121,15 +150,33 @@ iiif-builder poll it to find out what to process.
 
 See [Activity stream](../../preservation-api/activity-stream).
 
+## IIIF Manifest
+
+The Preservation API can project an Archival Group, or a Deposit where that is switched on, as a
+[IIIF](https://iiif.io/) Presentation 3 Manifest: its files in order as canvases, its logical
+structure as ranges, and its access conditions. There are two kinds: a plain one whose canvases are
+all placeholders, and one shaped for IIIF Cloud Services. They are scaffolding for a downstream IIIF
+builder, not manifests to publish.
+
+See [IIIF](../../preservation-api/iiif).
+
 ## Pipeline
 
 A run of file-analysis tools over a Deposit's `objects/` folder: format identification (Siegfried,
-giving PRONOM identifiers), virus scanning (ClamAV) and related characterisation, orchestrated by
-Brunnhilde. The outputs are written under the deposit's `metadata/` folder and, for a managed METS,
+giving PRONOM identifiers) and virus scanning (ClamAV), orchestrated by Brunnhilde, and embedded
+metadata (ExifTool). The outputs are written under the deposit's `metadata/` folder and, for a managed METS,
 incorporated into the METS as PREMIS technical metadata and events. These pipeline tools are provided 
 "out of the box" - you can also bring your own tools, e.g., generate metadata in a BitCurator environment.
 
 See [Tool outputs and pipelines](../../preservation-api/tool-outputs-and-pipelines).
+
+## Infected-file acknowledgement
+
+A decision, recorded on a Deposit, to preserve a file in which a virus was found. Until each such file
+is acknowledged, by path, by someone allowed to, the API won't run an Import Job that would add or
+patch it. Usually the better answer is to take the file out.
+
+See [Files with a virus](../../preservation-api/import-jobs#files-with-a-virus).
 
 ## Agent
 

@@ -11,7 +11,7 @@ Preserve one object, from nothing to version 1. Everything here is explained mor
 
 There are two of them, and which is yours depends on one question: **do you already have a METS file?**
 
-You need the API's base URL, OAuth2 client credentials, and AWS credentials that can write to the deposit bucket. If you are missing any of those, ask whoever runs your instance — see [Authentication](../../preservation-api/authentication).
+You need the API's base URL, OAuth2 client credentials, and AWS credentials that can write to the deposit bucket. If you are missing any of those, ask whoever runs your instance — see [Authentication](../../preservation-api/authentication). Your work is attributed to the name the API has for your client's registration; until it has one, it uses the `X-Client-Identity` header you send, unless the instance refuses unknown callers. See [How the API decides who you are](../../preservation-api/authentication#how-the-api-decides-who-you-are).
 
 <Tabs>
 <TabItem label="I bring my own METS">
@@ -22,7 +22,7 @@ For a system that manages and supplies its own METS — a digitisation workflow 
 import requests, boto3, time
 
 API    = "https://preservation-api.example"
-WHOAMI = "my-integration"          # sent as X-Client-Identity; recorded as who did what
+WHOAMI = "my-integration"          # sent as X-Client-Identity; names you until you are a known client
 
 token = requests.post(TOKEN_ENDPOINT, data={
     "grant_type": "client_credentials",
@@ -93,7 +93,7 @@ import requests, boto3, time
 from boto3.s3.transfer import TransferConfig
 
 API    = "https://preservation-api.example"
-WHOAMI = "my-integration"          # sent as X-Client-Identity; recorded as who did what
+WHOAMI = "my-integration"          # sent as X-Client-Identity; names you until you are a known client
 
 token = requests.post(TOKEN_ENDPOINT, data={
     "grant_type": "client_credentials",
