@@ -23,7 +23,7 @@ Which columns you see depends on where you are.
 
 **Outside an Archival Group** — in the organisational part of the tree — the columns are path, title, last modified and by whom, created and by whom, and a deposits column. A box icon in that last column means there is an active deposit for that Archival Group; click it to go straight to the deposit rather than to the preserved object.
 
-**Inside an Archival Group**, the last four columns change to type, PRONOM format, metadata, and a biohazard column for the virus scan. These come from the object's [METS](../../mets/overview) file rather than from the repository itself, which is why they are only available inside an object.
+**Inside an Archival Group**, the last four columns change to type, PRONOM format, metadata, and a biohazard column for the virus scan. A red ☣ there means a virus was found. An amber triangle means the file wasn't fully scanned, because the scanner stopped at one of its limits; hover over it for the reason. These come from the object's [METS](../../mets/overview) file rather than from the repository itself, which is why they are only available inside an object.
 
 The metadata column shows the access conditions, rights statement and record identifiers that apply to each file or folder. On an instance with a [statement profile](../deposits#on-an-instance-with-a-statement-profile) it also lists the statement and derived values by their short names (`InC low risk, orphan 2039`, `Tier 1`), as the deposit file table does, with the full name on hover. A value shown in bold italics is set on that item itself; an *inherited* value is shown the same way but in a muted colour. (The deposit file table draws the same distinction differently — there an inherited value stays hidden until you hover the row.) That distinction matters, and is explained in full on the [deposits page](../deposits#access-conditions-rights-and-record-identifiers), where you can also change these values.
 
@@ -78,7 +78,7 @@ To get at the object's files, use the folder rows in the tree below it, or use t
 * **New Deposit** starts a deposit for this object, optionally exporting its current contents into the workspace. See [Creating a deposit](../deposits#for-an-object-that-already-exists).
 * **IIIF** opens the object in an external IIIF viewer. It is only enabled for objects whose IIIF address the platform can predict; for everything else the button is there but greyed out, and hovering over it says why: *"No IIIF manifest address is known for objects in this location."*
 
-Inside the object, **Go to Archival Group** takes you back to this summary from any depth.
+Inside the object, **Go to Archival Group** takes you back to this summary from any depth. **New Deposit** is there too, as it is on every Browse page; inside an object it always starts a deposit for the whole object, as it does here.
 
 ### Opening the METS file
 
@@ -109,7 +109,7 @@ The **Content** row has a **Request download** button, with a box for the reason
 
 On the Downloads page, each request shows the file, who asked for it and why, its status, and when its copy expires. When the status is *ready*, the file's name is a link that downloads it. **Delete copy** removes the copy as soon as you are finished with it; otherwise it is removed when it expires. The request itself stays in the list, as a record.
 
-You will only be able to do this if downloading is switched on for you. To take a whole object out, [export](../../preservation-api/exports) it into a deposit instead. The API equivalent is [Downloads](../../preservation-api/downloads).
+You will only be able to do this if downloading is switched on for you. The button is there either way; if you aren't allowed, the request is refused with *"You do not have permission to download preserved files"*, and the Downloads page shows that message instead of the list. To take a whole object out, [export](../../preservation-api/exports) it into a deposit instead. The API equivalent is [Downloads](../../preservation-api/downloads).
 
 ## Versions and OCFL storage
 
