@@ -12,7 +12,7 @@ Amended on 3 December 2026, after the first build and the 10 GB validation on de
 digest must agree with S3's own whole-object SHA-256 when an object has both (section 1), and
 section 3 records how the copy's label was built.
 
-**Progress (3 December 2026):** the validation in section 5 was done on dev with a 10 GB file, and
+**Progress (3 December 2026, updated 17 December):** the validation in section 5 was done on dev with a 10 GB file, and
 its results are at the end of that section. The multipart copy in section 3 is built
 ([#512](https://github.com/digirati-co-uk/digital-preservation/pull/512)), and so is the first half
 of change 1, ignoring a composite checksum
