@@ -96,7 +96,7 @@ The label beside each row's checkbox is the important column. It says **where th
 | `Deposit` | In the workspace but not in the METS. | Usually a file you have just uploaded. [Add it to the METS](#adding-files-to-the-mets), or delete it if it should not be part of the object. |
 | `Mets` | In the METS but not in the workspace. | Normal on an update you did not export. The file is safely preserved; it is simply not here. |
 
-Beside `mets.xml`, a small IIIF logo opens the deposit [as a IIIF Manifest](../../preservation-api/iiif#a-deposit-as-a-manifest), where an instance has that switched on: a placeholder canvas per file, with the structure and access conditions the preserved object's manifest will have.
+Beside `mets.xml`, a small IIIF logo opens the deposit [as a IIIF Manifest](../../preservation-api/iiif#a-deposit-as-a-manifest): a placeholder canvas per file, with the structure and access conditions the preserved object's manifest will have. The logo is always there, but it works only where an instance has switched the deposit IIIF view on (the Preservation API's `FeatureFlags:EnableIiifMediaEndpoints`, off by default). Elsewhere it opens an error: *"No IIIF Manifest is available for this deposit."*
 
 The rest of the columns: the name (with the full path on hover), a links column, the first eight characters of the checksum (hover over it to see where the digest came from, such as *"Digest declared: BagIt; observed: S3"*), the size, the content type, the PRONOM identification, and a last column for the virus scan or a link to a tool report.
 
@@ -106,6 +106,7 @@ Some rows behave specially:
 * The **`metadata` folder** is collapsed. Its row says how many files are in it, and the chevron expands it. These are [tool outputs](../../preservation-api/tool-outputs-and-pipelines), not content — you generally do not need to look at them, and you are not allowed to delete them.
 * Files that are a **tool report** (Brunnhilde's HTML report, for instance) are links that open the report in a new tab, rendered rather than downloaded.
 * A file that failed a **virus scan** shows a red ☣, and the page carries a red banner, "Files with viruses", listing every such file. Remove or replace them and run the pipeline again. They are preserved only if somebody [acknowledges each one](../import-jobs#files-with-a-virus), which the import job page asks you to do. In the list of pipeline runs, a run that found one says so beside its status.
+* A file that **wasn't fully scanned** shows an amber triangle in that column instead: the scanner stopped at one of its limits, so the file was found neither clean nor infected. Hover over it for the reason. The import job page asks you to [confirm such files](../import-jobs#files-with-a-virus) before it will preserve them.
 * The `objects` and `metadata` folders themselves, and `metadata/ad-hoc`, have no checkbox: they are part of the structure and cannot be removed.
 * A BagIt deposit says so in a line at the top of the table, and its BagIt files are hidden.
 
@@ -150,6 +151,10 @@ Uploading a file puts it in the workspace. It becomes part of the object only wh
 </Steps>
 
 Adding something that is already in the METS updates it rather than duplicating it, which is exactly what you want after running the pipeline. Parent folders are created for you, but a folder you select is only the folder — its files are not pulled in with it. The details are in [Editing the METS file](../../preservation-api/editing-mets#adding-files-and-folders-to-the-mets).
+
+<Aside type="caution" title="Known issue: warnings are not shown">
+Adding a file whose content types disagree, and can't be settled, puts it in the METS without a content type. The platform warns about this, but the UI doesn't show the warning yet ([#585](https://github.com/digirati-co-uk/digital-preservation/issues/585)). You find out only when the diff refuses the file as an [unidentified content type](../import-jobs#a-diff-that-cannot-be-run). Running the pipeline again doesn't settle two content types that disagree: the content type the file was uploaded with has to agree with the one the pipeline found.
+</Aside>
 
 ### Deleting files and folders
 

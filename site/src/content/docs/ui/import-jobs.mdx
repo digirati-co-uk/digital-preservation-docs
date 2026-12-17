@@ -105,6 +105,8 @@ The result page is a summary of one run.
 
 **Status** is the first row, and is colour-coded: `waiting` and `running` in progress, `completed` plain, `completedWithErrors` in red. The page does not refresh itself — reload it to see the job move on. A large object can take a while.
 
+A job can also stay `waiting` for some time before it starts, behind other imports. By default the importer runs one import job at a time. An instance can have it run several at once, and then limits them by the space they need on the way into Fedora ([#569](https://github.com/digirati-co-uk/digital-preservation/pull/569)): a job that doesn't fit yet waits its turn, and is tried again every few minutes. A job too big ever to fit fails, with an error saying so.
+
 **Errors**, when there are any, come next: each one in a red box, in the platform's own words. An import job that fails part way leaves the object as it was; OCFL versions are all-or-nothing.
 
 Then the facts of the run: the deposit and Archival Group it was for (both links), when it began and finished, the **Source Version** it started from and the **New Version** it produced, and who submitted it. A new version number appearing here is the confirmation that the object has changed.

@@ -74,7 +74,9 @@ It is a plain rendering of the JSON rather than a report, and it is genuinely us
 
 **Status** in the sidebar opens the connectivity checks — the page is titled *Connectivity Checks*.
 
-At the top it shows two configuration values the UI is running with: the address of the Preservation API it is talking to, and the default S3 bucket deposits are created in. If you are ever unsure whether you are on the development or production instance, this is where to look.
+At the top, **What is deployed here** says which build of the platform the UI is running: the commit, the pull request it came from, the commit message, author and date, the branch or tag it was built from, a version, and when it was built. A deploy moves every service to the same build, so this is normally what the rest of the platform is running too. Below that are the environment's name and when the UI last started, which is its last deploy or restart. A build made on someone's own machine, rather than by the platform's automated builds, says so and shows only those last two rows.
+
+Next come two configuration values the UI is running with: the address of the Preservation API it is talking to, and the default S3 bucket deposits are created in. If you are ever unsure whether you are on the development or production instance, this is where to look.
 
 Below are the checks themselves, each a card with a name, whether it succeeded, and the error if it did not:
 
