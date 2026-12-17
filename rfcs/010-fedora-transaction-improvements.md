@@ -443,6 +443,8 @@ later. Whatever we choose, run T14's large-deposit test before production.
 upgrade when one is released. Section 7.5 says why waiting (C) isn't a plan. Take 6.5.3 (A) only if it
 appears and Fedora 7 work has to wait a long time.
 
+> **Update, 17 December 2026: the target is 7.1.0, not 7.0.0.** 7.0.0 can't commit a binary of 8 MiB or more (section 2.7, [fcrepo#2359](https://github.com/fcrepo/fcrepo/issues/2359)). 7.1.0, released on 26 November, fixes that and includes #2327 and #2331 (section 7.5). Dev has run it since 10 December 2026 ([digital-preservation#452](https://github.com/digirati-co-uk/digital-preservation/issues/452)). The options above are as written on 10 November.
+
 ### 7.5 Upstream at 10 November 2026: is waiting for a later 7.x viable?
 
 > **Update, 10 December 2026:** Fedora **7.1.0** was released on 26 November 2026. It includes #2327, #2331, and the fix for 7.0.0's large-file bug (section 2.7). T14 now targets 7.1.0 ([digital-preservation#452](https://github.com/digirati-co-uk/digital-preservation/issues/452)). The assessment below is as written on 10 November.
@@ -496,7 +498,9 @@ before considering it, and never run a build with #2314 and without #2327.
 - **D4. Import concurrency** (T8): how many concurrent imports? Proposed: start at 2. *Dev runs 2 since 15 Dec 2026, with a 790 GB staging budget ([preservation-ops#100](https://github.com/uol-dlip/preservation-ops/pull/100)).*
 - **D5. Fedora version path** (section 7, T4, T14): go to Fedora 7 and skip 6.5.2? Proposed: yes, to
   7.0.0 now, with T4's setting, and a later 7.x as an ordinary upgrade when one is released
-  (section 7.5). Adopting T12 needs a release with #2331.
+  (section 7.5). Adopting T12 needs a release with #2331. *17 Dec 2026: decided as 7.1.0, not 7.0.0,
+  which can't commit a binary of 8 MiB or more (section 2.7). 7.1.0 has #2331. Dev runs it since 10 Dec
+  2026; test and production follow [#465](https://github.com/digirati-co-uk/digital-preservation/issues/465) (T14).*
 
 ## 9. What this paper has not verified
 
