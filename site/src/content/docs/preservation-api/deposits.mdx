@@ -299,7 +299,7 @@ Sending no query parameters at all is not the same as sending ones that happen t
 
 ## Patching a Deposit
 
-Used to update `archivalGroup`, `archivalGroupName` and `submissionText`. Other properties in the body are ignored, except `archived`. That one is set by the [deposit archiver](#archived-deposits) when it archives a Deposit, and moves the Deposit to `archived`. It is not for other callers: leave it out of your patches.
+Used to update `archivalGroup`, `archivalGroupName` and `submissionText`. Other properties in the body are ignored, except `archived`. That one is set by the [deposit archiver](#archived-deposits) when it archives a Deposit, and moves the Deposit to `archived`. It is not for other callers: leave it out of your patches. It is accepted only for a Deposit that is `preserved` and inactive (anything else gives `409 Conflict`), and a patch that archives changes nothing else. On a Deposit that is already archived, `archived` is ignored ([#586](https://github.com/digirati-co-uk/digital-preservation/pull/586)).
 
 ```
 PATCH /deposits/e56fb7yg
