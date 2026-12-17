@@ -1,0 +1,156 @@
+---
+title: Access and copyright, and the Access Tier
+sidebar:
+  label: Access tiers (Leeds)
+  order: 3.5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This page is for Leeds staff who decide, item by item, who may see digitised and born-digital material,
+and on what terms. It explains the two choices you make in the Preservation UI, and the **Access Tier**
+the platform works out from them. It avoids the technical detail. That is on
+[Working with deposits](../deposits#on-an-instance-with-a-statement-profile) and
+[Statements and derived access conditions](../../mets/derived-access-conditions).
+
+<Aside type="caution" title="Work in progress">
+The lists on this page come from Leeds' Access Control Matrix (version 1.2, December 2026), and they are
+still a draft. Some wording, some public text and some dropdown labels are waiting for Leeds to confirm
+them ([issue #433](https://github.com/digirati-co-uk/digital-preservation/issues/433)). The
+**Access conditions** page in the Preservation UI always shows the current version.
+</Aside>
+
+## Two choices, and one result
+
+For each item, or for a folder of items, you record two things:
+
+1. **Its Protected Access Level:** Level 1, 2, 3 or 4, or Unassessed. This is Leeds' judgement of how
+   closely access to the material must be controlled. The levels are defined in Leeds' access policy,
+   not by the platform.
+2. **Its Copyright Statement:** what Leeds knows about the material's copyright, and how risky it would
+   be to make it available. There are 15 to choose from, in five groups:
+   - out of copyright;
+   - in copyright, assessed as low risk;
+   - in copyright, assessed as medium risk;
+   - in copyright, assessed as high risk;
+   - in copyright, not yet assessed.
+
+From those two, the platform works out the item's **Access Tier**, from Tier 0 to Tier 5. You never
+choose the tier yourself. That way it always follows Leeds' rules, and two people who make the same
+two choices always get the same tier.
+
+The Copyright Statement also decides two other things, so you don't choose them separately:
+- **The public wording** shown with the item online, such as *"This material is out of copyright."*
+- **The standard rights statement** recorded with the item, such as "In Copyright" or "Public Domain".
+  Other systems can read it without knowing anything about Leeds.
+
+## How the tier is worked out
+
+**The access level comes first.** Copyright only makes a difference at Level 1:
+
+| Protected Access Level | Access Tier |
+|---|---|
+| **Level 1** | depends on the Copyright Statement (see the next table) |
+| **Level 2** or **Level 3** | **Tier 3 - Protected**, whatever the copyright |
+| **Level 4** | **Tier 4 - Closed**, whatever the copyright |
+| **Unassessed** | **Tier 5 - Unassessed**, whatever the copyright |
+
+**At Level 1, the Copyright Statement's group decides:**
+
+| Copyright Statement | Access Tier at Level 1 |
+|---|---|
+| Out of copyright | **Tier 0 - Open** |
+| In copyright, assessed as low risk | **Tier 1 - Open** |
+| In copyright, assessed as medium or high risk | **Tier 2 - Restricted** |
+| In copyright, not yet assessed | **Tier 2 - Restricted** |
+| No Copyright Statement chosen | **Tier 2 - Restricted** |
+
+**If only one of the two has been chosen:**
+- **A Copyright Statement but no access level** gives **Tier 5 - Unassessed**.
+- **An access level but no Copyright Statement** gives the tier in the tables above. At Level 1, that's
+  Tier 2.
+- **Neither** currently gives **no tier at all**, not Tier 5. Leeds have asked for this to change
+  ([#539](https://github.com/digirati-co-uk/digital-preservation/issues/539)). Until then, don't read a
+  missing tier as "open".
+
+What each tier allows someone viewing the item to do is decided by Leeds' delivery systems, which read the
+tier. The platform records it, and doesn't enforce it.
+
+## The Copyright Statements
+
+The labels below are the ones in the dropdown. Each group shows its tier at Level 1. The
+**Access conditions** page in the Preservation UI has the full guidance on when to use each statement,
+and the public wording each one gives.
+
+**Out of copyright (Tier 0 at Level 1)**
+- Out of Copyright: Public Domain
+
+**In copyright, assessed as low risk (Tier 1 at Level 1)**
+- In Copyright: Assessed - LOW RISK
+- In Copyright: Assessed - LOW RISK (Online -orphan work)
+- In Copyright: Assessed - LOW RISK (Online -orphan work-2039)
+- In Copyright: Assessed - LOW RISK (University of Leeds copyright - online)
+
+**In copyright, assessed as medium risk (Tier 2 at Level 1)**
+- In Copyright: Assessed - MEDIUM RISK (dedicated terminal)
+
+**In copyright, assessed as high risk (Tier 2 at Level 1)**
+- In Copyright: Assessed - HIGH RISK
+- In Copyright: Assessed - HIGH RISK (no copying allowed)
+- In Copyright: Assessed - HIGH RISK (orphan work)
+- In Copyright: Assessed - HIGH RISK (orphan work-2039)
+- In Copyright: Assessed - HIGH RISK (University of Leeds copyright)
+- In Copyright: Assessed - HIGH RISK (estate conditions)
+- In Copyright (contractual restrictions apply) - HIGH RISK
+- In Copyright (holder restrictions) - HIGH RISK - PRESERVATION COPIES ONLY
+
+**In copyright, not yet assessed (Tier 2 at Level 1)**
+- In Copyright: Unassessed
+
+## Setting access in a deposit
+
+1. **Open the deposit,** and click the **name** of the file or folder: not the row, but the name itself.
+   The **Metadata** dialogue opens.
+2. **Choose a Protected Access Level** and a **Copyright Statement.** The statements are grouped as above.
+   When you choose one, its guidance appears beneath it, with its key and its EMu SPRIG and IRN.
+3. **Look at the Access Tier.** It changes as you choose, and is marked *(computed)*. So you can see the
+   result of a decision before you save it.
+4. **To check the public wording,** click **Preview IIIF rights.** It shows the wording and the rights
+   statement the item will be published with.
+5. **Save.**
+
+**Set it once, on the folder.** Whatever you set on a folder applies to everything inside it, unless an
+item inside has its own setting. Usually that means setting access once on the deposit's `objects`
+folder, then setting only the exceptions: one restricted letter in a box of open ones, say.
+
+- **To remove an item's own setting,** so that it follows its folder again, choose *(inherit from parent)*.
+- **To see where a setting comes from,** look at the deposit's file table. A value in **bold italics** is
+  set on that item itself. A value it inherits stays hidden until you hover over the row. So a blank
+  doesn't mean "nothing applies".
+- **Its tier uses both choices, wherever each was set.** A file that sets only its own Copyright
+  Statement still takes its access level from its folder.
+
+## Checking a decision without changing anything
+
+**Access conditions**, in the Preservation UI's side menu, is a reference page. Nothing on it changes
+any item.
+- **Try it:** choose a level and a statement, and it shows the tier, the rights statement and the public
+  wording they give.
+- **The full tables,** and each statement's guidance.
+- **Print or save as PDF,** or **Download statements (CSV)** for a spreadsheet.
+
+It's worked out by the same rules as a save, so it can't disagree with what the dialogue records.
+
+## When the rules or wording change
+
+Leeds may revise the matrix, a statement's wording or its group. What happens to material already
+preserved depends on what changed:
+
+- **The public wording and the dropdown labels** aren't stored with the items. They're looked up from
+  the statement, so a change applies without re-saving anything. Manifests that are already published
+  pick it up when they're next built.
+- **A tier, or a statement's rights statement,** is recorded on the item when it's saved. If either
+  changes, an item keeps its old one until it's saved again. A change that must reach everything means
+  re-saving the affected material, which Digirati can help plan.
+- **A statement can't be renamed or withdrawn quietly.** Its key is recorded with every item that uses
+  it, so Leeds and Digirati would agree how to move those items to another statement first.
