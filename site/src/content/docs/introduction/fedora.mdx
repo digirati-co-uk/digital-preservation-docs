@@ -9,7 +9,7 @@ import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 Fedora is the storage layer. It is our gateway to OCFL.
 
-[Fedora 6](https://wiki.lyrasis.org/display/FEDORA6x) persists its repository as OCFL and manages
+[Fedora](https://fedorarepository.org/) (6.5.1 or 7.1.0) persists its repository as OCFL and manages
 versions for us. The three resource types at the top of the
 [Concepts](../concepts) page - Archival Group, Container, Binary - are Fedora's own, and a Fedora
 Archival Group *is* an OCFL object. If Fedora already provides versioned
@@ -84,9 +84,10 @@ what the pipeline tools found; access conditions, rights and catalogue identifie
 logical structure a viewer needs, as structMaps. The [METS section](../../mets/overview) describes this.
 
 This makes the OCFL object **self-describing**. A copy of the S3 bucket and the OCFL
-specification is enough to recover everything, including the metadata - no Fedora database, no
+specification is enough to recover every preserved object, including its metadata - no Fedora database, no
 Preservation API database, no running system. Fedora's own metadata is not needed to read the
-object back, and so is not relied on.
+object back, and so is not relied on. (A few records about the platform's own work are kept only in
+its databases; the [Overview](../overview#recoverable-from-ocfl-alone) lists them.)
 
 The platform also *reads* METS it did not write. Goobi produces its own; so do EPrints and
 Archivematica. The parser understands all of them well enough to find checksums and structure, which
@@ -98,7 +99,7 @@ Preserving a file is not just storing it. You want to know what format it is in,
 infected, and what a camera recorded when it took the picture - and you want the answer written
 down with the file, not in someone's notes. The platform runs
 [pipelines](../../preservation-api/tool-outputs-and-pipelines) - Siegfried for format
-identification, ClamAV for virus scanning, ExifTool for embedded metadata, via Brunnhilde - over a
+identification and ClamAV for virus scanning, via Brunnhilde, and ExifTool for embedded metadata - over a
 Deposit, and writes what they found into the METS as PREMIS objects and events. Or you run these and any other tools
 yourself, in your own environment, and put the output in the same places; the platform reads it the
 same way. Either way the result is preserved alongside the content, as part of the object.

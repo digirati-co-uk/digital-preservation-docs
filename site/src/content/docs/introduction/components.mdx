@@ -32,9 +32,15 @@ The application-facing API. Most of this documentation site is about this API. I
   Pipeline API runs the tools and writes the results into the METS itself; the Preservation API
   records the job and its outcome;
 - publishes an **activity stream** of created and updated Archival Groups;
-- builds "skeleton" IIIF Manifests from Archival Groups and Deposits, which you can use as the basis for user-facing IIIF downstream.
+- records **access conditions** and rights for files and folders in the METS, from a vocabulary it
+  publishes (see [Statements and derived access conditions](../../mets/derived-access-conditions));
+- builds "skeleton" [IIIF Manifests](../../preservation-api/iiif) from Archival Groups (and, where
+  switched on, Deposits), which you can use as the basis for user-facing IIIF downstream. There are
+  two kinds: a plain one whose canvases are all placeholders, and one shaped for IIIF Cloud Services;
+- decides who may **download** a preserved file, keeps a record of each request, and asks the Storage
+  API for the copy (see [Downloads](../../preservation-api/downloads)).
 
-It is used by the Preservation UI, by Goobi, by the iiif-builder, and by scripts. It has its own
+It is used by the Preservation UI, by Goobi, by the iiif-builder, by the Deposit Archiver, and by scripts. It has its own
 PostgreSQL database for Deposits, jobs and history. It never talks to Fedora; everything to do with
 preserved content goes through the Storage API.
 
@@ -44,8 +50,10 @@ See the [Preservation API section](../../preservation-api/overview).
 
 A web application for staff and external contributors, built on the Preservation API and Workspace Manager. 
 It lets people
-browse the repository, create Deposits, upload files (including very large uploads straight into the
-deposit's S3 area), edit the managed METS, run pipelines and execute Import Jobs. Some things the UI
+browse the repository, create Deposits, upload files (one at a time, through the UI's own server, up
+to a size limit of 2 GB by default; larger files have to be put into the deposit's S3 area directly), edit the
+managed METS and its access conditions, run pipelines (where switched on), execute Import Jobs and
+request downloads. Some things the UI
 does - uploading a file into a Deposit, for instance - act on Deposit storage directly rather than through the
 API.
 
@@ -60,6 +68,8 @@ The exclusive gateway to Fedora. Nothing else talks to Fedora. The Storage API:
 - accepts **Import Jobs** and performs them against Fedora inside a transaction, however many files
   are involved, producing a new OCFL version;
 - **exports** an Archival Group (at any version) to a location in Deposit storage;
+- copies a preserved file into a separate area for **download**, and gives out signed links to the
+  copy that last two minutes by default;
 - can stream the bytes of a preserved Binary (`/content/...`), and reports each Binary's `origin`
   in S3;
 - publishes its own activity stream of completed Import Jobs, which the Preservation API consumes.
@@ -70,7 +80,9 @@ own, without reading it. It has its own very simple PostgreSQL schema, and it al
 database directly (read-only, for containment listings and search) as well as talking to Fedora
 over HTTP. Import processing can run inside the Storage API or in a separately deployed
 **Storage API Importer** service that takes jobs from an SQS queue, so that large imports can be
-scaled independently.
+scaled independently. By default an importer runs one job at a time. It can be configured to run
+several at once, each for a different Archival Group, with a budget for Fedora's staging space: a job
+that doesn't fit yet stays `waiting` until there is room.
 
 Direct use is rare: an application that only reads preserved content, and that is trusted with
 direct access to storage locations, might use it. See the
@@ -78,7 +90,8 @@ direct access to storage locations, might use it. See the
 
 ## Fedora
 
-[Fedora 6](https://wiki.lyrasis.org/display/FEDORA6x) is the repository software that writes OCFL.
+[Fedora](https://fedorarepository.org/) is the repository software that writes OCFL. The platform
+supports Fedora 6.5.1 and 7.1.0.
 The platform could write OCFL to S3 itself; instead it uses Fedora, whose native persistence format
 is OCFL and which handles versioning and transactions.
 
@@ -104,11 +117,20 @@ A service that runs analysis tools over the files in a Deposit. The Preservation
 by publishing a message (AWS SNS/SQS); the Pipeline API then runs
 [Brunnhilde](https://github.com/tw4l/brunnhilde) - which wraps Siegfried for PRONOM format
 identification and ClamAV for virus scanning - as an external process against the deposit's
-`objects/` folder, writes the outputs into the deposit's `metadata/` folder, and reports back to the
-Preservation API.
+`objects/` folder, and ExifTool separately for embedded metadata. It writes the outputs into the
+deposit's `metadata/` folder, and reports back to the Preservation API.
 
 See [Tool outputs and pipelines](../../preservation-api/tool-outputs-and-pipelines) and the
 [Pipeline API internals](https://github.com/digirati-co-uk/digital-preservation/blob/main/docs/internals/pipeline-api.md).
+
+## Deposit Archiver
+
+A scheduled job that tidies up Deposits that are finished with. It asks the Preservation API for
+Deposits that are `preserved`, inactive, and have not been modified for a configured number of
+months. For each one it deletes the files under `objects/` and `metadata/`, keeps `mets.xml`, leaves
+an `archived.txt` marker, and moves the Deposit to `archived`. The Archival Group is not touched.
+
+See [Archived deposits](../../preservation-api/exports#archived-deposits).
 
 ## IIIF Production "iiif-builder"
 
@@ -143,11 +165,12 @@ See [IIIF Cloud Services Documentation](https://dlcs.github.io/public-docs/) (ex
 
 | From | To | How |
 | --- | --- | --- |
-| Preservation UI, Goobi, iiif-builder, scripts | Preservation API | HTTPS + Entra ID token |
+| Preservation UI, Goobi, iiif-builder, Deposit Archiver, scripts | Preservation API | HTTPS + Entra ID token |
 | Preservation API | Storage API | HTTPS + Entra ID token (forwarding the caller's token where there is one) |
 | Preservation API | Pipeline API | SNS topic → SQS queue |
 | Pipeline API | Preservation API | HTTPS callback when a run finishes |
 | Storage API, Storage API Importer | Fedora | HTTP (Fedora's REST API), never exposed to anyone else |
 | Fedora | S3 | Writes OCFL |
-| Preservation API, Storage API, Pipeline API, UI, clients | S3 working bucket(s) | Deposit files go in and out here |
+| Preservation API, Storage API, Pipeline API, UI, Deposit Archiver, clients | S3 working bucket(s) | Deposit files go in and out here |
+| Storage API | S3 downloads area | Copies preserved files here for download |
 | iiif-builder | IIIF Cloud Services | PUTs manifests |
