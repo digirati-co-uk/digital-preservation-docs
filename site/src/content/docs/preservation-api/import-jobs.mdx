@@ -134,7 +134,6 @@ You can of course generate this JSON manually. It is not required that the `id` 
 | `containersToDelete` | Containers to remove. `id` is the only required property. They must either be empty already, or contain only Binaries named in `binariesToDelete` in the same job. |
 | `binariesToDelete` | Binaries to remove. `id` is the only required property. |
 | `binariesToPatch` | Binaries to be updated from keys in S3. The `id` gives the URI of the Binary to be patched, which must already exist. Otherwise as `binariesToAdd`. |
-| `notScanned` | On a generated diff: the ids of the binaries to add or patch that the virus scan didn't complete, because ClamAV stopped at one of its limits (any file over 2 GB is one). Absent when there are none. It is information only: there is no flag to set, and the Import Job preserves them like any other file. The Preservation UI asks for confirmation before running such a job. |
 | `containersToRename` | See [Renames](#renames). |
 | `binariesToRename` | See [Renames](#renames). |
 | `notScanned` | Set by the API on a generated diff: the URIs of the Binaries to add or patch that the virus scan didn't finish, because ClamAV stopped at one of its limits (any file over 2 GB is one). They are neither clean nor infected. Absent when there are none. The API preserves them like any other file; the UI asks a person to confirm first. |
@@ -185,6 +184,7 @@ The diff has to be able to account for every file in the Deposit. Where it can't
 | A file in the METS has no SHA256 digest | `422 Unprocessable Content` |
 | A file has no checksum from any source — not METS, not tool output, not S3 | `400 Bad Request` |
 | A folder with content in it is not in the METS | `422 Unprocessable Content` |
+| A file's SHA-256 from S3 disagrees with the one declared in its S3 metadata (or in the platform's label on a copy it made) | `409 Conflict`, "File … has S3's SHA-256 …, but its S3 metadata declares …". Checked across the whole Deposit before anything else, and the diff stops at the first such file |
 | A file's digest in the METS disagrees with the digest of the file in the Deposit | `400 Bad Request` |
 | A file's size or content type disagrees between the METS and the Deposit | `400 Bad Request` |
 | Two files in the Deposit would end up at the same repository URI once their names were made URI-safe | `400 Bad Request` |

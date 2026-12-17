@@ -39,6 +39,8 @@ The button takes you to a page showing what the platform proposes to do, under t
 | Containers to Delete / Binaries to Delete | What will be removed from the object. |
 | Containers to Rename / Binaries to Rename | Folders and files whose name will change. A rename changes only the display name, never the path: see below. |
 
+Each binary to add or patch also says where its digest came from, for example *(digest declared: BagIt; observed: S3)*: **declared** by the depositor, or **observed** by S3 or the pipeline. The result page shows the same.
+
 Read it as the answer to "what would preserving this deposit actually change?". For a first version everything is an addition. For an update, the interesting lists are the deletions and patches: a file you did not mean to touch appearing under **Binaries to Delete** is the thing this page exists to catch, and usually means a file was removed from the workspace when only the METS entry should have gone.
 
 **Renames.** A rename appears when the deposit's METS gives a file or folder a different name from the one the preserved object already has, for example after the METS has been written or edited by another system. Running the job changes that name and nothing else: the path and the content stay as they are, and the old name remains in the object's earlier versions. A name left blank in the METS is not a rename; the existing name is kept.
