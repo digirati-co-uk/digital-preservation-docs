@@ -21,6 +21,7 @@ We will use the following configuration:
 * PostgreSQL database will be used for OCFL cache
 * Digest algorithm for OCFL will be SHA-256, rather than the default SHA-512. 
   * S3 supports some [checksum algorithms](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html) out of the box, SHA-512 is not supported but SHA-256 is. It's useful for us to allow some upload scenarios (from the UI especially) to use S3 built-in.
+  * S3's SHA-256 is a digest of the file only for an object uploaded in one part (checksum type `FULL_OBJECT`), which is what the UI uploader does. An object uploaded in parts gets a `COMPOSITE` checksum, a checksum of the parts' checksums, and the platform ignores it ([RFC 009](../rfcs/009-large-files.md), [#524](https://github.com/digirati-co-uk/digital-preservation/pull/524)). One part can be at most 5 GB, so a larger file's digest comes from a METS file, a BagIt manifest or the pipeline.
 * OCFL extension [Hashed N-tuple Storage Layout](https://ocfl.github.io/extensions/0004-hashed-n-tuple-storage-layout.html) will be used with default values.
 
 ## Customisation
