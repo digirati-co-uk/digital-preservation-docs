@@ -80,7 +80,7 @@ indefinitely**. That promise shapes everything:
    the Activity Stream event suppressed — the version changes how the object is *recorded*, not what it
    holds, so downstream IIIF rebuilds are deliberately not triggered. While the
    `FeatureFlags:NormaliseMetsIdsOnWrite` flag is enabled, writing a managed METS also normalises any
-   illegal IDs still in the document. Once the migration campaigns complete, the legacy forms are gone.
+   illegal IDs still in the document. The migration campaigns are complete; see [Status](#status).
 
 ## Opaque to code, legible to people
 
@@ -108,7 +108,7 @@ Two places in the platform still break the rule, both knowingly, and both scoped
 navigation falls back to the pre-step-2 `PHYS_` + raw-path convention when a document's own path metadata
 will not resolve, and the virus-scan reader falls back to matching `digiprovMD` IDs by convention when a
 file's `ADMID` resolves to no usable technical metadata. Both exist only to serve documents written before
-step 2, and both become removable once the step 3 migration campaigns have run everywhere.
+step 2. The step 3 migration campaigns have run, but both are still in the code; see [Status](#status).
 
 ## The rules, if you consume or produce this METS
 
@@ -139,9 +139,14 @@ digital-preservation PRs [#211](https://github.com/digirati-co-uk/digital-preser
 [#214](https://github.com/digirati-co-uk/digital-preservation/pull/214) (with follow-up fixes in #218 and
 #220), and step 3 — the normalisation machinery and the bulk migration tool — in
 [#232](https://github.com/digirati-co-uk/digital-preservation/pull/232). The migration campaigns
-themselves (development, then production) are operational runs of the tool rather than code changes;
-until they have completed in every environment, documents in both ID forms remain in circulation and all
-the mixed-form rules on this page stay load-bearing.
+themselves were operational runs of the tool rather than code changes. They are complete, and
+[#188](https://github.com/digirati-co-uk/digital-preservation/issues/188) was closed on 29 October 2026.
+
+Closing it removed nothing from the code. The tolerant reference resolution and both legacy fallbacks
+described above are still in the platform, so a METS file with IDs in either form, migrated or not, is
+read and edited as before, and the mixed-form rules on this page still apply.
+`FeatureFlags:NormaliseMetsIdsOnWrite` is off by default, so writing a managed METS only normalises its
+IDs on an instance that turns it on.
 
 <Aside type="note">
 One related gap is *not* fixed by any of the above, and is worth knowing if you validate our METS against

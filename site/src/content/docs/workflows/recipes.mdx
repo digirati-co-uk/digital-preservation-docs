@@ -79,7 +79,7 @@ Create a deposit against the existing object *without* `export`, put just the ne
 ```
 POST /deposits          {"type":"Deposit","archivalGroup":"…/my-object","template":"RootLevel"}
 # upload objects/new-page.tif to the deposit's files prefix
-GET  /deposits/{id}                                          # for metsETag - the POST above has none
+GET  /deposits/{id}                                          # for a current metsETag (the POST returns one too)
 POST /deposits/{id}/mets            If-Match: <metsETag>     ["objects/new-page.tif"]
 POST /deposits/{id}/importjobs      {"id":"…/deposits/{id}/importjobs/diff"}
 ```
@@ -92,7 +92,7 @@ No separate `filesystem?refresh=true` is needed: adding to the METS re-reads the
 ```
 GET /deposits/{id}/importjobs/diff
 ```
-Generating a diff does not run it, and you can read it as often as you like — until a job *has* run from the deposit, after which both answer `409`. [Import Jobs](../../preservation-api/import-jobs)
+Generating a diff does not run it, and you can read it as often as you like — until a job has been sent from the deposit. While that job is waiting or running, and for good once it has succeeded, both answer `409`. If it fails (`completedWithErrors`), the diff works again. [Import Jobs](../../preservation-api/import-jobs)
 
 **What is actually in my deposit?**
 

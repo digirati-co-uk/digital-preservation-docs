@@ -280,7 +280,8 @@ Known roles (all in the `http://iiif.io/api/presentation/3#` namespace): `transc
 `closedCaptions`, `alternativeText`, `longDescription`, `highContrastAudio`, `highContrastDisplay`, and
 the generic fallback `supplementing`.
 
-The iiif-builder uses these links to attach supplementing annotations to the right canvases. The
+The platform's [IIIF projection](../../preservation-api/iiif#linked-files) uses these links to attach
+supplementing annotations to the right canvases, and so can any IIIF builder that reads the METS. The
 `structLink` section only exists once the first link is written.
 
 <Aside type="note">
@@ -399,7 +400,8 @@ logical structure and file links (abbreviated; every file has an amdSec like tho
 </mets:mets>
 ```
 
-From this single file the iiif-builder can construct a IIIF manifest with ranges (from the logical
+From this single file a IIIF builder, such as the platform's own
+[IIIF projection](../../preservation-api/iiif), can construct a IIIF manifest with ranges (from the logical
 structMap), canvases (from files or time segments), supplementing annotations (from structLink), labels
 and metadata (from MODS), and access/rights information — and the Preservation API can validate the
 deposit's completeness and generate diff import jobs (from fixity, size and paths).

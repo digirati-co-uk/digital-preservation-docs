@@ -24,7 +24,8 @@ state must be recoverable from the OCFL object alone. So:
   and on some instances [conditions derived](../derived-access-conditions) from them — is held as small
   MODS records attached to directories, files and logical divisions;
 - logical structure (the arrangement of files into items, ranges, time segments and image regions) is
-  expressed as logical structMaps, from which the iiif-builder generates IIIF manifests.
+  expressed as logical structMaps, from which the platform's [IIIF projection](../../preservation-api/iiif)
+  builds IIIF manifests for a downstream IIIF builder to start from.
 
 An import job, a diff between a deposit and the preserved Archival Group, and a IIIF manifest are all
 derived from the METS file rather than from a database. The Preservation API's database is a convenience,
@@ -49,14 +50,22 @@ things. The writer produces one precise, schema-valid shape. The reader is toler
 wider set of documents. Which documents the platform may go on to *edit* is a third question, with its own
 rules.
 
-## The four pages
+## The six pages
 
 <CardGrid>
   <Card title="The METS files we write" icon="document">
     The normative profile of the platform's own output: the document skeleton, ID conventions, the
-    physical structMap and fileSec, PREMIS technical metadata and virus-scan events, MODS descriptive
-    metadata, logical structMaps, and file-to-file links. Every document the platform edits ends up in
-    this shape. [Read →](../mets-we-write)
+    physical structMap and fileSec, and PREMIS technical metadata and virus-scan events. Every document
+    the platform edits ends up in this shape. [Read →](../mets-we-write)
+  </Card>
+  <Card title="Descriptive metadata, logical structure and links" icon="document">
+    The second half of the profile: MODS descriptive metadata (titles, access restrictions, rights,
+    catalogue record identifiers, extents entered by hand), logical structMaps, file-to-file links, and a
+    complete example. [Read →](../mets-we-write-descriptive)
+  </Card>
+  <Card title="Statements and derived access conditions" icon="puzzle">
+    An optional extension: an instance's own list of statements, and the access conditions the platform
+    derives from a resource's restriction and statement. [Read →](../derived-access-conditions)
   </Card>
   <Card title="What the METS parser can read" icon="magnifier">
     The much wider set of third-party METS the platform understands — Archivematica, EPrints and Goobi
