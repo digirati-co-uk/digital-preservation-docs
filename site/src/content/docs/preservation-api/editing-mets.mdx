@@ -175,6 +175,7 @@ If-Match: "bfc13a64729c4290ef5b2c2730249c88ca92d82d"
 | `deleteFromMets` | The items will **also** be removed from METS, if present. This has no effect if `deleteFromDepositFiles` is false. |
 | `deleteFromRoot` | Also delete the listed items that sit in the root of the workspace, which are otherwise left alone. |
 | `items` | The items to delete. |
+| `continueIfFail` | Optional. A list of paths. If deleting one of them, or anything below one of them, fails, the API carries on with the rest instead of stopping. The item is left out of the response, since it wasn't deleted. It doesn't override the protection of `objects`, `metadata/ad-hoc` and files in the root (below), which always stops the request. |
 
 Each entry in `items` requires two fields:
 
@@ -191,9 +192,11 @@ While you do need to supply child file paths — you can't supply just a folder 
 
 * you cannot delete the `objects` directory, or `metadata/ad-hoc`;
 * you cannot delete a folder that still has files in it — delete the files first;
-* you cannot delete files in the root of the workspace, other than the BagIt files.
+* you cannot delete files in the root of the workspace, other than the BagIt files and `archived.txt`.
 
-The response is the same `items` list as for adding, naming what was actually deleted. A delete that fails partway through reports how many items it had got through.
+A path that isn't there is `404 Not Found`, unless it is covered by `continueIfFail`.
+
+The response is the same `items` list as for adding, naming what was actually deleted. A delete stops at the first item that fails, and one that fails partway through reports how many items it had got through.
 
 <LinkCard
   title="💻 Example: deleting from the METS and workspace"

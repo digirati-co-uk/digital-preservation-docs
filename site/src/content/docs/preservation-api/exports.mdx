@@ -74,6 +74,10 @@ The POST returns the new Deposit immediately, but it is **not complete** until i
 There is no background process watching exports. When you GET a Deposit whose status is `exporting`, the API asks the Storage API whether the export has finished and, if it has, moves the Deposit to `new` — and reconciles its `metadata` folders with the METS that has just arrived. So polling the Deposit is not merely observing the transition, it is causing it.
 </Aside>
 
+<Aside type="caution" title="Known issue">
+At present an export in which some files failed to copy still moves the Deposit to `new`, with those files missing from the workspace. Until that is fixed, check that the workspace has the files you expect before you work on it. See [#582](https://github.com/digirati-co-uk/digital-preservation/issues/582).
+</Aside>
+
 An exported Deposit always arrives in the `RootLevel` layout, matching the Archival Group, whatever `template` you asked for.
 
 <LinkCard
@@ -118,7 +122,7 @@ What happens to the METS depends on what is there:
 
 A Deposit's workspace is working space, and working space is not free. Once a Deposit has done its job — its Import Job has run, its Archival Group holds the result — the copy of the files in S3 is redundant, and the platform's **deposit archiver** tidies it away.
 
-From a caller's point of view this is something that happens *to* a Deposit rather than something you ask for. The archiver deletes the workspace contents, sets the Deposit's `archived` timestamp and moves its `status` to `archived`. The Deposit record itself stays readable through the API, as do its [Import Job results](../import-job-results); only the files go. Nothing about the preserved object is affected — the whole point of preserving it was that the Archival Group, not the Deposit, is where it lives.
+From a caller's point of view this is something that happens *to* a Deposit rather than something you ask for. The archiver only picks Deposits that are `preserved`, inactive, and last modified longer ago than a cutoff it is configured with. It deletes the files under `objects/` and `metadata/` in the workspace, keeps `mets.xml`, adds an `archived.txt` file saying when, sets the Deposit's `archived` timestamp and moves its `status` to `archived`. The Deposit record itself stays readable through the API, as do its [Import Job results](../import-job-results); only the files go. Nothing about the preserved object is affected — the whole point of preserving it was that the Archival Group, not the Deposit, is where it lives.
 
 To find archived deposits, use the `archived` query parameter on [the deposits list](../deposits#listing-and-searching-deposits), remembering that it filters in both directions: `archived=true` returns only archived deposits, `archived=false` only unarchived ones, and omitting it returns both.
 

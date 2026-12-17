@@ -32,7 +32,7 @@ Note `pageNumber`, not `page`, and that it starts at 0 — unlike [listing Depos
 Every request searches both sources, whatever `type` says.
 
 * **Deposits**, where the search term matches any part of the Deposit `id`'s last path element, `archivalGroup`, `archivalGroupName` or `submissionText`. Matching is case-insensitive and on substrings, so `pipeline` finds `local-pipeline-test`.
-* **Preserved files**, where the search term matches any part of the resource's path in the repository. This would typically be used to search for a file name but could match on file extensions, or on a folder name anywhere above the file. Only Binaries are returned — Containers and Archival Groups never appear in the results. Matches are newest first.
+* **Preserved files**, where the search term matches any part of the resource's path in the repository. This would typically be used to search for a file name but could match on file extensions, or on a folder name anywhere above the file. Only Binaries are returned — Containers and Archival Groups never appear in the results, and nor do files that have been deleted. Matches are newest first.
 
 Because both result sets come back together but are paged independently, `type` and `otherPage` exist to let you page one of them without disturbing the other. Set `type=Deposits` and `pageNumber` moves through the deposit results while `otherPage` holds the preserved-resource results still — which is how a user interface offers "next page" links on two lists at once.
 
