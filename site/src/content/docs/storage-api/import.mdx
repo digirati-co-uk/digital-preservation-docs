@@ -75,7 +75,7 @@ The `id` you give the job is yours - any unique URI will do, and it comes back o
 | `createdBy`, `lastModifiedBy` | [Agent](../../preservation-api/agents) URIs. The API refuses a job with no `lastModifiedBy`, and takes the identity it writes into Fedora from `createdBy`, which defaults to `lastModifiedBy` if you leave it out. Only the last path segment is read, so what matters is the name on the end. |
 | `sourceVersion` | Optional, and informational only on the way in - the executor reads the Archival Group's current version for itself. |
 | `containersToAdd` | Containers to create inside the Archival Group. `id` gives the URI, whose path must lie within the group and use only the [permitted characters](../../preservation-api/overview#paths-and-names); `name` may be any UTF-8 and preserves the original directory name. A Container has no bytes, so it needs no `origin` - the API ignores one if you send it. |
-| `binariesToAdd` | Binaries to create. As well as `id` and `name`, each needs an `origin` the API can read, a `contentType`, and a `digest`. |
+| `binariesToAdd` | Binaries to create. As well as `id` and `name`, each needs an `origin` the API can read, a `contentType`, and a `digest`. Give an accurate `size` too: where a [staging budget](#staging-and-running-jobs-side-by-side) is set, it is what the job's estimate is made from. |
 | `binariesToPatch` | Binaries to replace. Exactly the same as adding, except that the resource must already exist. |
 | `binariesToDelete` | Binaries to remove. `id` is the only property that matters. |
 | `containersToDelete` | Containers to remove. They must already be empty, or contain only Binaries that this same job deletes. |
@@ -101,6 +101,15 @@ The body is an [Import Job Result](#import-job-results) with `status: "waiting"`
 | `409` | There is already an active Import Job for this Archival Group. Only one at a time. |
 
 Beyond those checks the API accepts the job and validates the rest of it when it runs, so other problems with a job's *contents* - a Container name that is not a valid slug, a missing digest, an `isUpdate` that does not match what is there - arrive on the result as `completedWithErrors` rather than as an HTTP error.
+
+### Staging, and running jobs side by side
+
+Fedora holds everything a job writes on its own disk until the commit. Each importer runs one job at a time by default. It can run several, each for a different Archival Group, up to `ImportJobs:MaxConcurrentJobs`; that needs a staging budget as well.
+
+`ImportJobs:StagingBudgetBytes` is the budget: how many bytes of Fedora's staging disk the jobs being run may take up between them. It is unset by default, and then every job is admitted without counting. When it is set, each job is admitted against it before anything is written to Fedora. Its estimate is the `size` of every Binary it adds or patches, plus an allowance for each resource it touches (`ImportJobs:StagingAllowancePerResourceBytes`, 64 KiB by default).
+
+* A job that doesn't fit beside the jobs already admitted, or has an older job waiting ahead of it, stays `waiting`, and is tried again after `ImportJobs:StagingWaitDelaySeconds` (300 by default).
+* A job whose estimate is more than the whole budget can never run. It fails at once, as `completedWithErrors`, with *"Import job needs about … of Fedora staging space, more than the whole staging budget of …, so it can never run."*
 
 ## Import Job Results
 
@@ -130,16 +139,44 @@ Plus the [common properties](../../preservation-api/overview#common-properties).
 
 Everything a job does happens inside a single Fedora transaction, so the Archival Group either gains a complete new OCFL version or is left exactly as it was. There is no partial version.
 
-1. The job is validated ahead of the transaction: no Binary may have a null `id` or an `id` containing `#`.
+1. The job is validated again ahead of the transaction: every Container and Binary must have an `id`, with no `#`, inside the job's Archival Group, and no rename may be to an empty `name`.
 2. A Fedora transaction is opened, and a timer keeps it alive for as long as the work takes - a job with thousands of files can run far past Fedora's default transaction timeout.
 3. The Archival Group is fetched, or created if this is not an update.
 4. Containers are added, in path order, so parents exist before their children.
-5. Binaries are added, then patched, then deleted.
+5. Binaries are added, then patched. Then Containers, and then Binaries, are renamed. Then Binaries are deleted.
 6. Containers are deleted, in reverse path order, so children go before their parents.
 7. On an update, the Archival Group's own metadata (its name) is updated.
 8. The transaction is committed. Fedora writes the new OCFL version to S3.
 
 If any step fails, the transaction is rolled back and the result comes back as `completedWithErrors` with the reason in `errors`. Note that this is still a *successful* HTTP exchange: the job ran, and its outcome was a failure. Once the commit has started, however, it is allowed to finish; a failure during commit is reported without a rollback, because Fedora owns that decision by then.
+
+Two failures name the file and say what to do, because the cause is usually a source that changed after the job was made: *"PUT … failed: its source … could not be read (…). It may have been moved or deleted after this import job was made."*, and a Fedora `Checksum mismatch` followed by *"The file in the deposit may have changed after this import job was made: make a new diff, and run that."*
+
+When the commit's own answer can't be trusted - the connection dropped, a gateway error came back, or the request was cancelled - the API waits for Fedora to finish the transaction. Then it checks whether the new version was saved, in the OCFL inventory in S3 and in Fedora, and records `completed` or `completedWithErrors` from what it finds. If the importer itself stops during the commit, the job stays `running`. A background sweep waits for Fedora to finish and makes the same check, for up to 12 hours by default (`ImportJobs:CommitReconcileGiveUpMinutes`), then records the outcome. So a `running` job can become `completed` after a long silence.
+
+## Abandoned and stuck jobs
+
+While a job runs, its importer records a heartbeat every minute (`ImportJobs:HeartbeatIntervalSeconds`, 60 by default). A running job with no heartbeat for 10 minutes (`ImportJobs:HeartbeatWindowMinutes`), whose commit hasn't started, is treated as abandoned: nothing was saved, and it finishes as `completedWithErrors` with *"abandoned: no heartbeat since …"*. A background sweep looks for these every few minutes, so the Archival Group is freed for another job. A job whose commit had started is left to the check described above instead.
+
+A job that never sent a heartbeat at all - one whose message is stuck in the queue, say - is not reaped, because the API can't tell it from one that is still waiting. Whoever runs the platform can clear it:
+
+```
+POST /import/{jobIdentifier}/cancel
+```
+
+```json
+{
+  "reason": "Never picked up from the queue."
+}
+```
+
+`jobIdentifier` is the identifier in the result's URI (`m3cnbckjmtd9` above). The `reason` is required, and becomes the result's error. The response is the result, now `completedWithErrors`.
+
+| Status | Meaning |
+|---|---|
+| `400` | No `reason`. |
+| `404` | No such job. |
+| `409` | The job is no longer active, or it has sent a heartbeat (so the sweep above deals with it), or it changed state while being cancelled. |
 
 ## Testing a path before you build a job
 

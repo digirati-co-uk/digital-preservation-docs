@@ -140,7 +140,7 @@ The Memento timestamp form reflects the underlying Fedora API and is expected to
 
 A `HEAD` request to any repository path tells you cheaply whether something is there and what it is. The status is `200`, `404`, `401`, or `410`. A `410 Gone` is a **tombstone**: a resource used to exist at this path and has been deleted but not purged, and nothing new can be created there until it is. This is the same concept as in Fedora.
 
-On a `200`, the response carries the header `X-Preservation-Resource-Type` with the value `Container`, `ArchivalGroup` or `Binary`.
+On a `200`, the response carries the header `X-Preservation-Resource-Type` with the value `Container`, `ArchivalGroup` or `Binary`, or `RepositoryRoot` for `/repository` itself.
 
 <LinkCard
   title="💻 Example: HEAD a resource"

@@ -29,7 +29,7 @@ Both operations on this page — generating a diff, and executing a job — chec
 | The Deposit's status is `exporting` | `400 Bad Request`, "Deposit is being exported" |
 | The Deposit already has an Import Job result that is not `completedWithErrors` | `409 Conflict`, "There are existing import jobs for this deposit" |
 
-The last of these is the one that surprises people. A Deposit is good for **one** successful (or still-running) Import Job. Once a job has run, the Deposit is a record of what happened, not a place to do more work; to make further changes, create another Deposit. A job that finished as `completedWithErrors` doesn't count, so you can [reactivate](../deposits#active-and-inactive) a failed Deposit, fix whatever was wrong, and try again.
+The last of these is the one that surprises people. A Deposit is good for **one** successful (or still-running) Import Job. Once a job has run, the Deposit is a record of what happened, not a place to do more work; to make further changes, create another Deposit. A job that finished as `completedWithErrors` doesn't count, so you can fix whatever was wrong in a failed Deposit and try again. These checks don't look at `active`, so you don't have to [reactivate](../deposits#active-and-inactive) the Deposit first, though reactivating it puts it back in the default listings.
 
 This applies to the `archivalGroup` property of the Deposit, not of the job. It doesn't matter *when* in your workflow you set it, as long as it is set before this point.
 
@@ -236,6 +236,9 @@ Beyond the Deposit checks at the top of this page, the posted job has to be the 
 | The job has no `archivalGroup` property | `400 Bad Request`, "Import job must declare which Archival Group it is for." |
 | `archivalGroup` names a different Archival Group from the Deposit's | `400 Bad Request`, naming both. Compared by repository path, so naming the group on the Storage API host is not a mismatch |
 | A Binary to add or patch has an `origin` outside the Deposit's `files` location | `400 Bad Request`, naming the offending origin |
+| A Container or Binary has no `id`, or an `id` that is not an absolute URI | `400 Bad Request`, "Every binary and container in an Import Job must have an id, as an absolute URI." |
+| An `id` is not inside the job's Archival Group, or is the Archival Group itself | `400 Bad Request`, naming the `id` |
+| A Container or Binary to add or rename has an `id` whose last segment breaks the [rules for paths](../overview#paths-and-names) | `400 Bad Request`, naming the offending item |
 | The Deposit is locked by somebody else | `409 Conflict` |
 | A Binary to add or patch has a virus recorded against its file, and nobody has acknowledged that file | `422 Unprocessable Content`, naming the files. See [Files with a virus](#files-with-a-virus) |
 

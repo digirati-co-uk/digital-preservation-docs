@@ -25,6 +25,7 @@ Its job is to:
 * present the repository as a navigable hierarchy of Containers, Archival Groups and Binaries;
 * execute [Import Jobs](../import) - JSON documents describing files and folders somewhere outside Fedora that should be ingested into it - inside a Fedora transaction, however many files are involved, producing a new OCFL version;
 * [export](../export) an Archival Group, at any version, to a location in S3;
+* copy a single preserved file into a downloads area, and sign short-lived links to the copy, for the Preservation API's [Downloads](../../preservation-api/downloads);
 * [stream the bytes](../activity-and-content#fetching-file-content) of a preserved Binary, and report where each Binary actually lives in S3;
 * publish an [activity stream](../activity-and-content) of completed Import Jobs, which the Preservation API consumes to produce its own stream of Archival Groups.
 
@@ -50,6 +51,7 @@ The resource types are the same, and so is most of the browsing. What is missing
 | [Search](../../preservation-api/search) | A different thing entirely: a substring match over repository paths, read out of Fedora's own database. See [Activity and content](../activity-and-content#fedora-search). |
 | [Tool outputs and pipelines](../../preservation-api/tool-outputs-and-pipelines) | Do not exist. |
 | [IIIF](../../preservation-api/iiif) | Does not exist. |
+| [Downloads](../../preservation-api/downloads) | Only the copies and the links to them, under `/downloads`. Who may download, and the record of each request, belong to the Preservation API. |
 | [Agents](../../preservation-api/agents) | The Storage API mints agent URIs on its own host and records them on resources, but does not serve them - there is no `/agents` route. Resolve agents through the Preservation API. |
 
 ## The API root
@@ -60,8 +62,9 @@ Throughout this documentation the Storage API is assumed to be at `https://stora
 |---|---|
 | `/repository` | The root of the preserved repository. Identical in shape to the Preservation API's. |
 | `/content/...` | The bytes of a preserved Binary. |
-| `/import` | Submit an Import Job; poll its result under `/import/results/...`. |
+| `/import` | Submit an Import Job; poll its result under `/import/results/...`; clear a stuck one with `/import/{jobIdentifier}/cancel`. See [Import](../import). |
 | `/export`, `/exportMetsOnly` | Copy an Archival Group, or just its METS file, out to S3. |
+| `/downloads` | Copies of single preserved files for the Preservation API's [Downloads](../../preservation-api/downloads): start a copy, see whether it is ready, get a link to it, remove it. The Preservation API decides who may have a file and keeps the record of each request; this only makes, signs and removes the copies. Without a downloads bucket configured, every route answers `422`. |
 | `/activity/importjobs/collection` | The activity stream of completed Import Jobs. |
 | `/ocfl/storagemap/...` | Where an Archival Group's files are in OCFL, for any version. |
 | `/FedoraSearch` | Substring search over repository paths. |
@@ -70,7 +73,7 @@ Throughout this documentation the Storage API is assumed to be at `https://stora
 
 ## Authentication
 
-Authentication works exactly as it does for the Preservation API: a bearer JWT for the audience this instance validates, plus an `X-Client-Identity` header naming the caller. `GET /whoami` reports the identity the API resolved, with the same `name`, `source`, `appId` and `depositBucket` properties. See [Authentication](../../preservation-api/authentication).
+Authentication works exactly as it does for the Preservation API: a bearer JWT for the audience this instance validates, plus an `X-Client-Identity` header naming the caller. `GET /whoami` reports the identity the API resolved, with the same `name`, `source`, `appId`, `depositBucket` and `hasCallerPermission` properties; `pipelineAllowed` is the Preservation API's alone. The `RequireKnownCaller` and `RequireCallerRole` flags work here as they do there, are off by default, and refuse with the same `403`s. See [Authentication](../../preservation-api/authentication#what-you-are-allowed-to-do).
 
 In practice the caller is the Preservation API, forwarding the original caller's token where there is one, so that work done in Fedora is attributed to the person or client who asked for it rather than to the Preservation API itself.
 
