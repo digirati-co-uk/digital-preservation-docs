@@ -138,7 +138,7 @@ Asking for a version the map does not resolve to is an error rather than a silen
 GET /FedoraSearch?text=ms-342&page=0&pageSize=50
 ```
 
-A deliberately simple search, and quite unlike the [Preservation API's](../../preservation-api/search). It is a case-insensitive **substring match over repository paths**, run directly against Fedora's own database, restricted to rows that have a media type - which is to say, to Binaries. It does not look at names (`dc:title`), at METS, or at file content.
+A deliberately simple search, and quite unlike the [Preservation API's](../../preservation-api/search). It is a case-insensitive **substring match over repository paths**, run directly against Fedora's own database, restricted to rows that have a media type - which is to say, to Binaries - and to resources that haven't been deleted. It does not look at names (`dc:title`), at METS, or at file content.
 
 | Parameter | Description |
 |---|---|

@@ -70,7 +70,7 @@ We ask API callers to supply an `X-Client-Identity` HTTP header to identify them
 Send it on every request. Use one stable name per client — not a per-run or per-machine name — because it is what someone reading a resource's history months later will see.
 
 <Aside type="note" title="A transitional arrangement">
-The header is how a machine caller is identified today, but it is on its way out. As each caller is given its own registration with the identity provider and added to the known-clients list below, its identity comes from the signed token instead — you will see `/whoami` flip from `header-fallback` to `token` — and once every caller has moved, the header is expected to be dropped altogether. So send it today, but don't build anything that depends on it.
+The header is how a machine caller is identified today, but it is on its way out. As each caller is given its own registration with the identity provider and added to the known-clients list below, its identity comes from the signed token instead — you will see `/whoami` flip from `header-fallback` to `token` — and once every caller has moved, the header is expected to be dropped altogether. An instance can already stop reading it, with the `RequireKnownCaller` flag (see [What you are allowed to do](#what-you-are-allowed-to-do)). So send it today, but don't build anything that depends on it.
 </Aside>
 
 <Aside type="caution" title="Attribution, not authorisation">
@@ -86,6 +86,8 @@ For each request, the API resolves one name and one `source` in this order:
 3. **An unrecognised machine client.** If the app id is not on the list, the API falls back to the `X-Client-Identity` header as sent. Source: `header-fallback`.
 4. **Neither.** A machine caller with an unrecognised app id *and* no `X-Client-Identity` header is rejected with `401 Unauthorized` — the token is valid, but the API will not record work it cannot attribute. Source: `unknown` (only ever seen on `/whoami`, which does not reject).
 
+With the `RequireKnownCaller` flag on, step 3 doesn't happen: the header is not read at all, and a machine caller whose app id is not on the list is refused with `403 Forbidden`. See [What you are allowed to do](#what-you-are-allowed-to-do).
+
 `GET /whoami` reports exactly this decision, and is the first call to make with new credentials:
 
 ```
@@ -97,7 +99,9 @@ GET /whoami
   "name": "my-integration",
   "source": "token",
   "appId": "5f1c...e2a9",
-  "depositBucket": "working-bucket"
+  "depositBucket": "working-bucket",
+  "pipelineAllowed": true,
+  "hasCallerPermission": true
 }
 ```
 
@@ -105,7 +109,7 @@ The `source` value is worth checking whenever your credentials change: a client 
 
 ## Being a known client
 
-An app-only token does identify *which client application is calling* — verifiably, inside the signed token, as the `azp` (or `appid`) claim. What it doesn't give you is a human-readable name for that app: the token carries the application's GUID, and providers deliberately won't emit its display name. So the API keeps a small map of known client ids to service names. In time that map is meant to double as an allow-list of permitted callers; today it does not exclude anyone - an app id that is not on it is attributed from its `X-Client-Identity` header instead (step 3 above), not refused.
+An app-only token does identify *which client application is calling* — verifiably, inside the signed token, as the `azp` (or `appid`) claim. What it doesn't give you is a human-readable name for that app: the token carries the application's GUID, and providers deliberately won't emit its display name. So the API keeps a small map of known client ids to service names. It can also be an allow-list of permitted callers. By default it does not exclude anyone: an app id that is not on it is attributed from its `X-Client-Identity` header instead (step 3 above), not refused. With the `RequireKnownCaller` flag on, an app id that is not on it is refused with `403 Forbidden`.
 
 That list is configuration on the API, keyed by the app id in your token. Each entry gives:
 
@@ -113,6 +117,7 @@ That list is configuration on the API, keyed by the app id in your token. Each e
 |---|---|
 | `name` | The friendly name your actions are attributed to, in preference to whatever `X-Client-Identity` you send. |
 | `depositBucket` | Optional. An S3 bucket of your own in which your [Deposits](../deposits) are created, instead of the platform's default working bucket. |
+| `allowPipeline` | Optional, and off unless set. Whether Deposits in your own `depositBucket` may run the [pipeline](../tool-outputs-and-pipelines). See the note below. It has no effect on Deposits in the default working bucket. |
 | `allowInfectedFiles` | Optional, and off unless set. Whether you may acknowledge, for preservation, a file in which the virus scan found something. Without it you can't, so an Import Job of yours that would add or patch such a file is refused. With it, you still have to acknowledge each file by name. See [Files with a virus](../import-jobs#files-with-a-virus). |
 
 Being listed is what makes your attribution trustworthy rather than self-asserted, so it is worth asking for. You supply your app id (the client id of your registration); the operator supplies the name.
@@ -120,12 +125,23 @@ Being listed is what makes your attribution trustworthy rather than self-asserte
 Deposit routing follows the same trust rule as attribution: **only** a client resolved from its signed token is routed to its own bucket. A signed-in person, or a client identified only by the `X-Client-Identity` header, always gets the default working bucket — the spoofable header can never steer deposits somewhere else. Whichever bucket is used, the deposit's own `files` URI is authoritative from then on; you do not need to work the location out yourself.
 
 <Aside type="caution">
-A Deposit created in a per-client bucket cannot run the [pipeline](../tool-outputs-and-pipelines): the Pipeline API reaches deposit files through a filesystem mount of the default working bucket only, so `POST /deposits/{id}/pipeline` for a deposit elsewhere is refused with `400 Bad Request`. Everything else about such a deposit works normally.
+By default, a Deposit created in a per-client bucket cannot run the [pipeline](../tool-outputs-and-pipelines): the Pipeline API reaches deposit files through a filesystem mount of the default working bucket only, so `POST /deposits/{id}/pipeline` for a deposit elsewhere is refused with `400 Bad Request`. An instance can let the pipeline work on a copy of such a deposit instead, with the `AllowPipelineForCallerBuckets` flag, which is off by default. Even then, a Deposit in a per-client bucket runs the pipeline only if every client routed to that bucket has `allowPipeline`; otherwise it is still `400`. The `pipelineAllowed` property of `/whoami` tells you which applies to your Deposits. Everything else about such a deposit works normally.
 </Aside>
 
 ## What you are allowed to do
 
-Authentication is currently the whole of the access decision: any caller holding a valid token for the API's audience may call any of its operations. Which clients can obtain such a token at all is controlled at the identity provider, by assigning them to the API's registration — so the list of callers is managed there rather than in the API. Finer-grained, per-caller authorisation is the subject of ongoing work.
+By default, any caller holding a valid token for the API's audience may call any of its operations, except [downloads](../downloads) (below). Which clients can obtain such a token at all is controlled at the identity provider, by assigning them to the API's registration — so the list of callers is managed there rather than in the API.
+
+Two feature flags narrow this. Both are off by default.
+
+| Flag | What it refuses |
+|---|---|
+| `FeatureFlags:RequireKnownCaller` | A machine caller whose app id is not on the [known-clients list](#being-a-known-client): `403 Forbidden`, "Forbidden: caller … is not a known client". The `X-Client-Identity` header is no longer read, so a known client is named from its token alone. A signed-in person is not affected. |
+| `FeatureFlags:RequireCallerRole` | A caller whose token carries neither the `Preservation.Call` app role (a machine client) nor the `access_as_user` delegated scope (a person, through the UI): `403 Forbidden`, naming the role or scope that is missing. |
+
+`GET /whoami` is not refused by either flag, so that a refused caller can still find out why. Its `hasCallerPermission` says whether your token carries the role or scope that `RequireCallerRole` asks for. With `RequireKnownCaller` on, a machine caller that is not on the list sees `"source": "unknown"`.
+
+Downloads have a gate of their own. The `Downloads:Roles` setting lists the app roles that may download preserved files, and a caller needs one of them. It is empty by default, so nobody may download until it is set; the value `*any*` lets every caller download. A caller without one gets `403 Forbidden` from every operation on `/downloads`.
 
 ## Endpoints that do not need a token
 
@@ -150,3 +166,6 @@ The Python samples support this with `DISABLE_AUTH=true` in their `.env`, which 
 | `401` with the body `Unauthorized: No valid user name or machine header` | The token was accepted, but the API could not work out who you are: your app id is not on the known-clients list and you sent no `X-Client-Identity`. Add the header, and ask to be added to the list. |
 | `/whoami` reports `"source": "header-fallback"` | Authenticated, but not recognised from your token — attribution is coming from the header you sent. Works, but ask to be added to the list. |
 | Your Deposits are not in the bucket you expected | Only clients resolved from their token are routed to a per-client bucket; check `depositBucket` on `/whoami`. |
+| `403` with the body `Forbidden: caller … is not a known client` | `RequireKnownCaller` is on, and your app id is not on the known-clients list. Ask to be added. `/whoami` reports `"source": "unknown"`. |
+| `403` with a body that names the `Preservation.Call` app role or the `access_as_user` scope | `RequireCallerRole` is on, and your token doesn't carry it. `/whoami` reports `"hasCallerPermission": false`. Ask your platform operator to assign the role to your registration. |
+| `403` from `/downloads`, "You do not have permission to download preserved files." | You don't have any of the roles in `Downloads:Roles`. See [What you are allowed to do](#what-you-are-allowed-to-do). |

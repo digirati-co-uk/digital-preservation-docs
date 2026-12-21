@@ -9,7 +9,7 @@ import { Aside, LinkCard, Steps } from '@astrojs/starlight/components';
 
 In all cases, the resource returned from submitting an [ImportJob](../import-jobs) is an `ImportJobResult`.
 
-This resource is returned quickly, before the Import Job actually runs. The job may take a long time to run, be sitting in a queue, or otherwise not be available for a while. You can repeatedly GET the result to check its progress. It will be at status `waiting` until it is picked up for processing.
+This resource is returned quickly, before the Import Job actually runs. The job may take a long time to run, be sitting in a queue, or otherwise not be available for a while. You can repeatedly GET the result to check its progress. It will be at status `waiting` until it is picked up for processing. That can take longer when other big jobs are running. An instance can set a budget for the disk space that jobs being saved may take up at once (there is none by default), and a job that doesn't fit beside the jobs already running waits its turn.
 
 ```jsonc
 {
@@ -71,15 +71,19 @@ Returns the same ImportJobResult, and over time you expect to see `status` chang
 
 <Steps>
 
-1. **`waiting`** — accepted and queued. `dateBegun` is null.
+1. **`waiting`** — accepted and queued. `dateBegun` is null. A job also stays here while it waits for room under the instance's staging budget, if it has one.
 
-2. **`running`** — being processed. `dateBegun` and, for an update, `sourceVersion` are now set.
+2. **`running`** — being processed. `dateBegun` and, for an update, `sourceVersion` are now set. If the importer stops while it is saving the new version, the job stays `running` until the platform has checked storage to see whether the version was saved. That can take hours (up to 12 by default). It then becomes `completed` or `completedWithErrors` without anyone running it again.
 
 3. **`completed`** — done. `dateFinished` and `newVersion` are set, and the lists say what was actually changed.
 
 4. **`completedWithErrors`** — finished, but something went wrong. `errors` says what, and `newVersion` stays null. The whole job runs inside a single transaction against the repository, abandoned when a step fails, so an Archival Group is not left half-updated.
 
 </Steps>
+
+<Aside type="caution" title="Known issue">
+A failed update can still report a `newVersion`: the Archival Group's current version, which the job did not change. The Deposit's `versionPreserved` is set from it too, even though the Deposit goes to `error`. On a `completedWithErrors` result, ignore `newVersion`. See [#584](https://github.com/digirati-co-uk/digital-preservation/issues/584).
+</Aside>
 
 You can poll as little or as often as you like — or even not at all. A background process in the Preservation API reads the Storage API's own stream of finished jobs about once a minute and brings its records up to date, so a result you never ask about still reaches its final state, and the Deposit still moves on. Polling just makes it happen sooner.
 
@@ -102,10 +106,15 @@ A job that fails after it has been accepted reports the failure here rather than
 | "Archival Group is not null for new Import" | `isUpdate` was false but the Archival Group already exists. |
 | "Archival Group was null for update" | `isUpdate` was true but there is nothing at that path. |
 | "Archival Group does not have a name" | A new Archival Group needs `archivalGroupName`. |
-| "Binary ID is null" | A Binary in one of the operation lists has no `id`. |
+| "Import job needs about … of Fedora staging space, more than the whole staging budget of …, so it can never run." | The job is bigger than the instance's staging budget allows. Preserve the content in smaller parts, one Deposit at a time, or ask whoever runs the platform. |
+| "PUT … failed: its source … could not be read (…). It may have been moved or deleted after this import job was made." | A file in the Deposit was moved or deleted after the job was made. Make a new diff, and run that. |
+| "PUT … failed; response from Fedora was …: … Checksum mismatch … The file in the deposit may have changed after this import job was made: make a new diff, and run that." | A file in the Deposit no longer matches the digest in the job, most likely because it was changed after the diff. Make a new diff, and run that. |
+| "abandoned: no heartbeat since …" | The importer running the job stopped before it began saving the new version. Run it again. |
 | "(TX) Unable to commit Fedora transaction…", "The importer stopped during the commit…", or anything that points to `wedged-archival-group.md` | The job failed while saving the new version, or the importer stopped part-way through saving it. Whether the version was saved may not be known, and the Archival Group may need checking before anything else is imported to it. |
 
-For the first four, nothing was changed in the repository, so the fix is to correct the job — reactivating the Deposit if you need to — and run it again.
+For all but the last of these, nothing was changed in the repository, so the fix is to correct the job — reactivating the Deposit if you need to — and run it again.
+
+A job with no `id` on a Binary or Container no longer gets this far: it is refused when you POST it, with `400 Bad Request`. See [What the API checks](../import-jobs#what-the-api-checks).
 
 For a failure during the commit, **don't run it again straight away.** Ask whoever runs the platform to check the Archival Group first, and give them the job's errors: they name the state to check for. Running it again before then can fail in a way that hides what happened.
 

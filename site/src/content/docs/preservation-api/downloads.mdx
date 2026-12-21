@@ -12,7 +12,7 @@ To get one preserved file out of the repository, you request it. The platform ma
 This is for when you want a file or two. To work on a whole Archival Group, [export it](../exports) into a Deposit.
 
 <Aside type="note" title="Who may download">
-Downloading is switched on per installation, for the callers whose role allows it. A caller who may not gets `403 Forbidden` from every operation on this page.
+Downloading is switched on per installation, for the callers whose role allows it: the `Downloads:Roles` setting lists the roles that may. It is empty by default, so nobody may download until it is set. A caller who may not gets `403 Forbidden` from every operation on this page. See [What you are allowed to do](../authentication#what-you-are-allowed-to-do).
 </Aside>
 
 ## Requesting a file
@@ -30,7 +30,7 @@ POST /downloads
 
 `path` is the file's path under `/repository`. `reason` is optional, and is kept with the request.
 
-The response is the request, with `status` of `copying`:
+The response is `200 OK` and the request, with `status` of `copying`:
 
 ```json
 {
@@ -65,7 +65,7 @@ The response is the request, with `status` of `copying`:
 | `error` | What went wrong, when `status` is `failed`. |
 | `linksIssued` | How many links to the copy have been handed out. |
 
-A path that isn't a file is `404 Not Found`, and no request is recorded.
+A path that isn't a file is `404 Not Found`, and no request is recorded. A file that isn't in an Archival Group, or has no digest, can't be copied: `422 Unprocessable Content`, and again no request is recorded.
 
 Only files in the current version of an Archival Group can be requested.
 
@@ -86,6 +86,8 @@ Poll the request until its `status` is `ready`. For most files that takes a seco
 | `deleted` | Someone removed the copy before its time ran out. |
 
 The copy is checked against the preserved file's digest when it is made, and a copy that doesn't match is removed. So a request that is `ready` has a good copy.
+
+A copy that fails is not reported straight away. The request stays `copying` until the copy has had time to appear: 15 minutes by default (`Downloads:CopyTimeoutMinutes`), plus a minute for each GiB over 5 GiB. Only then does it become `failed`. So a request that has been `copying` for much longer than usual has probably failed.
 
 ## Getting a link
 
@@ -120,7 +122,7 @@ DELETE /downloads/yx3pvr68qzmb
 GET /downloads
 ```
 
-The most recent requests, newest first, as a JSON list. Every caller who may download sees all of them.
+The most recent requests, newest first, as a JSON list: at most 200. Every caller who may download sees all of them.
 
 <LinkCard
   title="💻 Example: request, wait, link, fetch"
