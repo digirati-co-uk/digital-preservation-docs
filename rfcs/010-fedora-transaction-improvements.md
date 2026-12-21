@@ -263,7 +263,7 @@ fetches the bytes itself at `PUT` time, then stages, verifies and commits them e
 streamed `PUT`. The fetched stream goes through the same internal-binary path and digest check, so
 nothing about the model changes. This is the TODO in `FedoraClient.MakeBinaryPut`, from the March
 2024 prototype. On the Fedora we run, it can't use a presigned S3 URL, because Fedora sends a `HEAD`
-first. fcrepo #2331, not yet released, fixes that. See T12.
+first. fcrepo #2331, not yet released, fixes that. See T12. *21 Dec 2026: #2331 is in 7.1.0, which dev runs.*
 
 ## 4. Where it hurts
 
@@ -295,7 +295,7 @@ first. fcrepo #2331, not yet released, fixes that. See T12.
 | T9 | Runbook: an Archival Group wedged by a half-written version | docs / ops | S | P3, 2.5 |
 | T10 | Turn off Fedora debug logging in deployed environments | ops | XS | P9 |
 | T11 | Spike: confirm or rule out the stale containment cache | platform | S | P10 |
-| T12 | Stopped at Stage 1: Fedora fetches file bytes itself (external content, `handling=copy`, presigned URL, needs fcrepo #2331) | platform + ops | M | P2 (partly) |
+| T12 | Stopped at Stage 1: Fedora fetches file bytes itself (external content, `handling=copy`, presigned URL, needs fcrepo #2331, which is in 7.1.0) | platform + ops | M | P2 (partly) |
 | T13 | Simplify the transaction monitor | platform | S | P1 follow-up |
 | T14 | Upgrade Fedora to 7.x | ops + platform (test) | M | Section 7, P5 |
 
@@ -480,7 +480,8 @@ Jersey 4 and HikariCP 7 updates are open.
 - **We can live without #2327 on 7.0.0.** Like 6.5.1, 7.0.0 has neither #2314 nor #2327, so T4's
   setting works there unchanged.
 - **Only adopting T12 needs a future release,** for #2331. T12 is gated on measurements that may end it
-  anyway, and its spike can use a pinned snapshot.
+  anyway, and its spike can use a pinned snapshot. *21 Dec 2026: 7.1.0 has #2331, so T12 needs no
+  later release.*
 
 What to watch for: a 7.1 or 6.5.3 release announcement. When one appears, check that it carries #2327
 before considering it, and never run a build with #2314 and without #2327.
