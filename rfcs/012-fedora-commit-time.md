@@ -256,11 +256,12 @@ PR 154 changes how ocfl-java describes an object's files in memory: entries are 
 looked up, not all at once. It changes three classes and adds one, about 150 lines. ocfl-java is under
 the MIT licence, so we may modify and run it.
 
-**Where it stands upstream:** a maintainer was happy with it on 16 November 2026. A second
-raised design concerns, and suggested waiting for the move to Java 21 and the next minor release. On
-17 November the first agreed there was no need to rush. The last activity was on 7 December. So upstream accepts the
-problem, but may solve it differently, and there is no date. A Fedora committer reports that Fedora's
-own test suite passed with it.
+**Where it stands upstream:** a maintainer was happy with it on 16 November 2026. A second raised
+design concerns, and has since proposed a different approach that changes ocfl-java's API. The
+maintainers are aiming that at a 3.0 release, and on 7 December the patch's author offered to close PR
+154 in its favour. So upstream accepts the problem, but the fix may be some way off: 3.0 has no date,
+and Fedora would have to change to use it. A fix in 2.x is still worth asking for (C3). A Fedora
+committer reports that Fedora's own test suite passed with PR 154.
 
 **What we have checked:** the two code commits apply cleanly to 2.2.3, the version Fedora 7.1.0 uses.
 ocfl-java's own test suite then ran 725 tests with no failures. It skipped 19, and we haven't looked
