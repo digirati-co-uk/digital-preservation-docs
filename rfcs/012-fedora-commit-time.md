@@ -43,7 +43,8 @@ version per transaction.
 
 The timings recorded on [#514](https://github.com/digirati-co-uk/digital-preservation/issues/514) and
 [#515](https://github.com/digirati-co-uk/digital-preservation/issues/515) for one import on dev, of 2,797
-files and 38.7 GB:
+files and 38.7 GB. It ran on 1 December 2026, when dev was still on Fedora 6.5.1. Fedora 7.1.0 has
+the same steps:
 
 | Step | Took | Depends on |
 |---|---|---|
@@ -201,8 +202,9 @@ to validate it. Check what that step needs, and whether the inventory can answer
   PR 154. The discussion there is mostly about reads. That the same cost falls inside a commit, before
   the database commits, is a stronger argument.
 - **fcrepo-storage-ocfl:** propose that `moveStagedHeadersToCache()` fetches the object once, not once
-  per resource. This looks like a few lines, and would close most of the risky window even without the
-  ocfl-java change. We haven't prototyped it.
+  per resource. We tried it on 7.1.0 ([the patch](012-files/fetch-object-once.patch), one method). At
+  2,000 files, the commit up to the first event fell from 135 s to 33 s, and the risky step no longer
+  showed in thread dumps. That project's 322 tests pass. It doesn't speed up events or reading back.
 - **fcrepo:** propose a way not to build events when nothing is listening. Fedora already has
   `Transaction.suppressEvents()`, but only its reindexer calls it.
 
@@ -293,7 +295,7 @@ into why. We haven't run Fedora's suite against this build.
 |---|---|---|
 | **A. No patch.** Do C1, C2, C6 and C7, and wait for upstream | Official software only | The final storage steps, and most of the event cost, stay |
 | **B. PR 154 in our own image** | Fixes all three places at once. Tested locally. Replaces one jar | All the downsides above |
-| **C. A smaller patch of our own in Fedora:** fetch the object once in the final steps, and skip unused events | Smaller and easier to reason about. With C2, it covers the import's three costs | Changes two Fedora components. **Not built or tested.** Nobody else has reviewed it. Browsing wide containers stays slow |
+| **C. A smaller patch of our own in Fedora:** fetch the object once in the final steps, and skip unused events | Smaller and easier to reason about. With C2, it covers the import's three costs | Changes two Fedora components. The first half is built and tested locally (C3). **The events half isn't.** Nobody else has reviewed either. Browsing wide containers stays slow |
 | **D. Limit how many files an import or a group may hold** | No Fedora change | Lets a software limit decide how collections are modelled. Splitting one group's import doesn't help much, since the cost follows the size of the whole group |
 
 **Proposed:** A now, with B on dev only (C4) to learn what it is worth on real data. Take B to test and
@@ -343,7 +345,7 @@ reasonable time.
 - The effect of any of this on dev, with real files and S3.
 - The caches' memory use.
 - That disk throughput is the limit in C6.
-- Option C, which hasn't been built.
+- The events half of option C, which hasn't been built.
 - How the patched build behaves with a damaged object.
 - How often imports are this large in practice. That affects how much all this is worth.
 

@@ -8,7 +8,8 @@ Local only: Docker, Python 3 and Bash. Every credential here is a default for a 
 | `up.sh` | Starts one Fedora, with its own database and S3 prefix |
 | `drive.py` | Imports N tiny files as our importer does, times the commit's phases, reads the container back, then updates up to 50 files |
 | `crash.py` | Kills Fedora during the final storage steps, restarts it, and asks for the group |
-| `results.jsonl` | Our results, 22 December 2026. `round` 1 ran one variant at a time; `round` 2 ran them side by side |
+| `fetch-object-once.patch` | The one-method change to fcrepo-storage-ocfl 7.1.0 described in C3 |
+| `results.jsonl` | Our results, 22 December 2026. `round` 1 ran one variant at a time; `round` 2 ran them side by side; `round` 3 compared stock with `fetch-object-once.patch` (`once`), four at a time, timing only the commit |
 
 In the results, `store` is the commit up to the first event, `events` is the rest, and `stacks` counts
 what the commit's thread was doing in periodic thread dumps.
