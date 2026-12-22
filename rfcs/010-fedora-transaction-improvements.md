@@ -10,6 +10,10 @@ approach is sound, and what should change around it. Its proposals are now issue
 delivery-and-capacity spike covering direct fetching, local-file sources and mixed deposits,
 without changing the one-transaction-per-import model.
 
+**Update, 22 December 2026:** [RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113) explains why large commits are slow, and
+proposes what to do. It corrects this paper: the long end of a commit isn't database work, as section
+2.4 and P4 first said. The corrections are marked below.
+
 The short answer: **using one Fedora transaction per import job is the right model, and we should
 keep it.** What hurts is the plumbing around it:
 - the network path between our services and Fedora;
@@ -141,7 +145,10 @@ a `synchronized` method, on the request thread:
      multipart upload for files of 8 MB or more
      ([`CloudStorage`](https://github.com/OCFL/ocfl-java/blob/v2.2.1/ocfl-java-core/src/main/java/io/ocfl/core/storage/cloud/CloudStorage.java#L240-L292));
    - writes the new inventory. Readers see the old version until the root inventory is replaced.
-4. **The database transaction commits.** Then events are emitted and the locks released.
+   - *Added 22 Dec 2026:* then Fedora looks up every changed resource's header again, one at a time
+     (`moveStagedHeadersToCache`). By now S3 has the new version, but the database hasn't committed.
+4. **The database transaction commits.** Then events are emitted, one resource at a time, and the locks
+   released. The commit request is answered only after that.
 
 Fedora's own source warns that the database transaction stays open for the whole OCFL write, and that
 the connection timeout may need raising for large commits. A commit holds two database connections
@@ -149,8 +156,13 @@ throughout: the Spring transaction, and ocfl-java's object-details connection. T
 HikariCP's 10, and we don't set `fcrepo.db.max.pool.size`.
 
 **What makes a big commit slow** is the full local re-read of every byte in step 3 and the S3 upload,
-plus database work that scales with the number of files. Our October test was 2,797 binaries and
+plus work that scales with the number of files. Our October test was 2,797 binaries and
 38.7 GB, and its commit took 22 minutes.
+
+*Corrected 22 Dec 2026:* this first said "database work". The database part takes about a second. The
+rest is the header look-ups and event emission in steps 3 and 4. Each of those builds a map of every
+file in the group to read one, so the time grows with the square of the number of files. On a
+2,797-file commit, they took 20 of its 30 minutes. See [RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113).
 
 ### 2.5 Failure, and what happens to the HTTP request
 
@@ -163,7 +175,9 @@ plus database work that scales with the number of files. Our October test was 2,
     to that object then fails with `ObjectOutOfSyncException`, and **the Archival Group is wedged
     until someone removes the orphan by hand.**
   - **A crash after the root inventory is written but before the database commits** leaves OCFL ahead
-    of Fedora's index, with no automatic reconciliation.
+    of Fedora's index, with no automatic reconciliation. *22 Dec 2026:* for a large group this window
+    lasts minutes, not moments, because the header look-ups in step 3 of 2.4 happen inside it
+    ([RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113)).
 - **A client disconnect doesn't stop a commit.** It runs synchronously, and nothing in fcrepo checks
   whether the client is still connected. Only writing the response fails.
 
@@ -272,7 +286,7 @@ first. fcrepo #2331, not yet released, fixes that. See T12. *21 Dec 2026: #2331 
 | P1 | Service traffic to Fedora goes out through NAT to an internet-facing ALB and back | The 350 s NAT idle drop and the 4,000 s ALB cap. Most of #350 and #383 exists to survive this. Fedora is also on an internet-facing load balancer when only our own services need it |
 | P2 | Every ingested byte is relayed by the importer | S3 legs already use the gateway endpoint, so they don't cross NAT. But the importer holds a stream from S3 to Fedora for every binary, and before T1 that stream crosses the NAT gateway once on its way to Fedora. NAT data processing is charged per GB, about $0.05 in eu-west-1 at the time of writing |
 | P3 | Fedora's ECS service uses default deployment settings | ECS defaults (minimum 100%, maximum 200%) run **two Fedoras** behind the ALB whenever the task is replaced: transactions live in one task's memory, and two tasks write OCFL at once. That happens on a deploy, and also about weekly with no deploy, when AWS retires the Fargate task for patching (seen in production on 9, 17 and 29 October 2026). The health check isn't a risk: it expects a `401`, which Tomcat answers before any Fedora code runs |
-| P4 | Commit time scales with bytes, and includes a full local re-read | Long commits are the trigger for P1's timeouts, and they block the single importer (P7) |
+| P4 | Commit time scales with bytes, and includes a full local re-read. *22 Dec 2026: it also scales with the square of the number of files, which is the larger part for a group of thousands ([RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113))* | Long commits are the trigger for P1's timeouts, and they block the single importer (P7) |
 | P5 | The S3 connection-pool acquisition timeout for files under 8 MB: 60 s on 6.5.1, a fixed 10 s on 6.5.2 | A commit with thousands of small files could fail waiting for a connection. Not observed on 6.5.1, since the October test passed, but 6.5.2 would make it more likely (2.7) |
 | P6 | Importer death mid-commit is reported as a failure | Fedora finishes the commit, but the reaper marks the job failed. The deposit goes to Error while the Archival Group moved on, and a retry fails or makes a confusing extra version. Importer redeploys do this, and on dev every push to `main` redeploys it. So do AWS's task retirements, in production too (10 November 2026). #383 doesn't cover it |
 | P7 | One importer runs jobs serially | A long import blocks every other deposit's import until it finishes |
@@ -351,6 +365,14 @@ which isn't visible from preservation-ops alone. The id is kept so the other num
 | [#464](https://github.com/digirati-co-uk/digital-preservation/issues/464) | Alerts: AWS task retirements, two Fedoras running, Fedora down, staging disk |
 | [#465](https://github.com/digirati-co-uk/digital-preservation/issues/465) | The rollout and rollback plan for test and production |
 
+**Found while testing these proposals,** and taken up in [RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113):
+
+| Issue | What |
+|---|---|
+| [#513](https://github.com/digirati-co-uk/digital-preservation/issues/513) | Fedora's clean-up of expired transactions blocks for the whole of a long commit |
+| [#514](https://github.com/digirati-co-uk/digital-preservation/issues/514) | Fedora spends about 180 ms per resource emitting events after a commit |
+| [#515](https://github.com/digirati-co-uk/digital-preservation/issues/515) | The importer reads the whole Archival Group back just to learn its new version |
+
 ## 7. Going straight to Fedora 7?
 
 Fedora 7.0.0 was released on 16 April 2026, after alphas from December 2025 and an RC in March. Docker
@@ -402,6 +424,8 @@ and for ETags returned from `PATCH` and `PUT`.
 - **Faster reindexing** (FCREPO-4063). This matters for T9's recovery cases, and for any rebuild.
 - **Fewer database calls per `GET`/`HEAD`** (FCREPO-4073). This helps the slow reads of very wide
   Archival Groups ([#244](https://github.com/digirati-co-uk/digital-preservation/issues/244)).
+  *22 Dec 2026:* it doesn't remove their main cost, which is still in 7.1.0
+  ([RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113)).
 - **A current stack**, where upstream fixes land first.
 - Also simple-search improvements and PREMIS 3 support, neither of which we depend on.
 
@@ -534,4 +558,6 @@ before considering it, and never run a build with #2314 and without #2327.
   and the template and the SDK's default host form may differ.
 - **The commit-check gaps in digital-preservation#459.** That S3 can show a version Fedora doesn't
   have, and what the platform then records, are read from ocfl-java's and our own source, not
-  reproduced.
+  reproduced. *22 Dec 2026: the first half is now reproduced. A local Fedora 7.1.0, killed at that
+  point, left S3 with the new version and answered 404 for the group
+  ([RFC 012](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113)). That test didn't include the platform's own check.*
