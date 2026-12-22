@@ -37,9 +37,13 @@ The button takes you to a page showing what the platform proposes to do, under t
 | Containers to Add / Binaries to Add | Folders and files that will be created. |
 | Binaries to Patch | Files that exist and whose content will be replaced. |
 | Containers to Delete / Binaries to Delete | What will be removed from the object. |
-| Containers to Rename / Binaries to Rename | What would change name. A rename changes only the display name, never the path, and isn't supported yet: see below. |
+| Containers to Rename / Binaries to Rename | Folders and files whose name will change. A rename changes only the display name, never the path: see below. |
+
+Each binary to add or patch also says where its digest came from, for example *(digest declared: BagIt; observed: S3)*: **declared** by the depositor, or **observed** by S3 or the pipeline. The result page shows the same.
 
 Read it as the answer to "what would preserving this deposit actually change?". For a first version everything is an addition. For an update, the interesting lists are the deletions and patches: a file you did not mean to touch appearing under **Binaries to Delete** is the thing this page exists to catch, and usually means a file was removed from the workspace when only the METS entry should have gone.
+
+**Renames.** A rename appears when the deposit's METS gives a file or folder a different name from the one the preserved object already has, for example after the METS has been written or edited by another system. Running the job changes that name and nothing else: the path and the content stay as they are, and the old name remains in the object's earlier versions. A name left blank in the METS is not a rename; the existing name is kept.
 
 <Image src={imgImportJobDiff} alt="A diff import job, listing the containers and binaries to add and leaving the patch, delete and rename sections empty." />
 
@@ -49,13 +53,11 @@ Generating the diff changes nothing. You can do it as often as you like, go back
 
 ### A diff that cannot be run
 
-Three problems stop the job before it starts, and each is reported in red at the top of the page with the offending items listed.
+Two problems stop the job before it starts, and each is reported in red at the top of the page with the offending items listed.
 
 **Invalid paths.** Repository paths permit only `a-z A-Z 0-9 . _ - ~ % ( )`, with `%` only as the start of an escape such as `%20`. The platform percent-encodes file names for you when it builds the diff, so spaces, accents and punctuation are fine: `Teto in tree.png` becomes `Teto%20in%20tree.png`. What can still be flagged is a name that no encoding makes safe: a file or folder called `repository`, or a name containing `\`, which would encode to a path separator. Rename the file in the deposit — the platform keeps the original name separately, so nothing is lost by giving the file a safe path.
 
 **Unidentified content types.** A file being added with no usable media type. Set the content type on the file, or run the [pipeline](../deposits#running-the-pipeline) so that format identification fills it in.
-
-**Renames.** A file or folder whose name in the METS differs from the name the preserved object already has. Renaming isn't supported yet, so a diff with anything under **Containers to Rename** or **Binaries to Rename** can't be run. Make the name in the METS match the existing one.
 
 When any of these is present the page says *"This import job is invalid"* and offers no way to run it.
 
@@ -74,6 +76,20 @@ Below the job there is a read-only text area holding the job as raw JSON. Editin
 </Steps>
 
 Import jobs run asynchronously — the click submits the job rather than waiting for it — so the page you arrive at may well show the job as still running.
+
+### Files with a virus
+
+If the diff would preserve a file in which a virus was found, a red box above the button lists each file and what was found, and a tick box appears: **Preserve the N file(s) above, in which a virus was found**. The import won't run until it is ticked.
+
+Usually the right thing is not to tick it: go back to the deposit, remove or replace the file, and run the pipeline again. Tick it only if you mean to preserve the file as it is. The METS records the detection against the file either way.
+
+**Ticking it is recorded, with your name and the time, against each file listed.** That record is kept. If you come back to the page, those files say who acknowledged them and when, and the tick box is only there for files nobody has acknowledged yet.
+
+The tick covers the files the page showed you, as they were, and no others. If another infected file has turned up in the meantime, or one of them has been replaced, for instance because somebody ran the pipeline again, the import is refused and the page lists what is new.
+
+You can't tick it on a deposit somebody else has locked.
+
+A separate, amber box and tick box cover files that **weren't fully scanned**, because the scanner stopped at one of its limits (any file over 2 GB is one). Those were neither found clean nor found infected.
 
 ### The maintenance-only option
 

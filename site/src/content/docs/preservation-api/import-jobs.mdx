@@ -130,12 +130,14 @@ You can of course generate this JSON manually. It is not required that the `id` 
 | `source` | The root URI of the Deposit workspace the job was created from. |
 | `sourceVersion` | The version of the Archival Group the job is based on. Always set by the API on a generated diff when the Archival Group already exists; null for a new object. This is a version **object**, not a string — see below. |
 | `containersToAdd` | Containers to be created within the Archival Group. The `id` gives the URI of the Container to be created, whose path must be *within* the Archival Group and must only use characters from the [permitted set](../overview#paths-and-names). The `name` may be any UTF-8 characters, and can be used to preserve an original directory name. |
-| `binariesToAdd` | Binaries to be created within the Archival Group from keys in S3. The `id` gives the URI of the Binary to be created; `origin` must be a location within the Deposit. `digest` is only required if the SHA256 cannot be obtained from the METS or from S3 metadata — all API-generated jobs include it. The last path element of the `id`, the `name`, and the last element of the `origin` could all be different; this is permitted, if unusual. |
+| `binariesToAdd` | Binaries to be created within the Archival Group from keys in S3. The `id` gives the URI of the Binary to be created; `origin` must be a location within the Deposit. `digest` is only required if the SHA256 cannot be obtained from the METS or from S3 metadata — all API-generated jobs include it. The last path element of the `id`, the `name`, and the last element of the `origin` could all be different; this is permitted, if unusual. On a generated diff, each binary also has `digestSources`, saying which digests the file had: for example `declared: BagIt; observed: S3, Brunnhilde`. A *declared* digest came from the depositor (`METS`, `BagIt`, or `S3 metadata` for the `sha256` S3 metadata); an *observed* one was computed by the platform (`S3` on upload, `Brunnhilde` for the pipeline, or `Platform verified copy` for a large file the platform exported and checked). It is information only, and is recorded in the METS: see [METS we write](../../mets/mets-we-write). |
 | `containersToDelete` | Containers to remove. `id` is the only required property. They must either be empty already, or contain only Binaries named in `binariesToDelete` in the same job. |
 | `binariesToDelete` | Binaries to remove. `id` is the only required property. |
 | `binariesToPatch` | Binaries to be updated from keys in S3. The `id` gives the URI of the Binary to be patched, which must already exist. Otherwise as `binariesToAdd`. |
 | `containersToRename` | See [Renames](#renames). |
 | `binariesToRename` | See [Renames](#renames). |
+| `notScanned` | Set by the API on a generated diff: the URIs of the Binaries to add or patch that the virus scan didn't finish, because ClamAV stopped at one of its limits (any file over 2 GB is one). They are neither clean nor infected. Absent when there are none. The API preserves them like any other file; the UI asks a person to confirm first. |
+| `infected` | Set by the API: the Binaries to add or patch in which the virus scan found something. Each entry has the Binary's `id`, the file's `path` in the Deposit, `virusFound` and the file's `digest`; and `acknowledgedBy` and `acknowledged` once somebody has acknowledged it. Absent when there are none. A value you send is ignored. See [Files with a virus](#files-with-a-virus). |
 
 `created`, `createdBy`, `lastModified` and `lastModifiedBy` are the [common resource properties](../overview#common-properties). `lastModifiedBy` is always overwritten with the identity the API resolved for you. `createdBy` is only filled in if you leave it out — one you supply is kept, and is what is stored and passed on to the Storage API.
 
@@ -158,9 +160,11 @@ The same information appears on the [ImportJobResult](../import-job-results) as 
 
 A rename changes the `name` of a Container or Binary — its `dc:title`, the UTF-8 display name that preserves the original file or folder name. **It cannot change the slug**, the last segment of the `id`, because that is the object's address in the repository and in OCFL. A file whose path must change is a delete and an add.
 
-So an entry in `binariesToRename` or `containersToRename` is the resource as it should now be: the same `id` as the existing one, with a different `name`. A generated diff populates these lists by comparing the name in the Deposit's METS with the name currently recorded in the Archival Group.
+So an entry in `binariesToRename` or `containersToRename` is the resource as it should now be: the same `id` as the existing one, with a different `name`. A generated diff populates these lists by comparing the name in the Deposit's METS (a structMap `div`'s `LABEL`, or else the last path segment) with the name currently recorded in the Archival Group. A `LABEL` left blank is never a rename: the resource keeps the name it already has.
 
-**Renames are not carried out yet.** The diff still lists them, so you can see that a name differs, but executing a job with anything in either list is refused with `400 Bad Request` before anything is created. The detail names the items and says how to proceed: make the name in the METS match the name the Archival Group already has, or remove the rename entries from the job. A diff reference is no way round this: the diff is generated first, and refused if it contains renames.
+Executing the job **replaces** each listed resource's name. A resource has one name; earlier names survive only in the Archival Group's earlier OCFL versions. Renames are carried out after additions and patches, in the same transaction, so a Binary that is both patched and renamed ends up with its new name. A job you write yourself that renames something to an empty `name` is refused with `400 Bad Request` before anything is created.
+
+The Archival Group's own name works the same way: on an update, the job's `archivalGroupName` replaces the existing name rather than being kept alongside it.
 
 ### BagIt deposits
 
@@ -180,6 +184,7 @@ The diff has to be able to account for every file in the Deposit. Where it can't
 | A file in the METS has no SHA256 digest | `422 Unprocessable Content` |
 | A file has no checksum from any source — not METS, not tool output, not S3 | `400 Bad Request` |
 | A folder with content in it is not in the METS | `422 Unprocessable Content` |
+| A file's SHA-256 from S3 disagrees with the one declared in its S3 metadata (or in the platform's label on a copy it made) | `409 Conflict`, "File … has S3's SHA-256 …, but its S3 metadata declares …". Checked across the whole Deposit before anything else, and the diff stops at the first such file |
 | A file's digest in the METS disagrees with the digest of the file in the Deposit | `400 Bad Request` |
 | A file's size or content type disagrees between the METS and the Deposit | `400 Bad Request` |
 | Two files in the Deposit would end up at the same repository URI once their names were made URI-safe | `400 Bad Request` |
@@ -232,6 +237,7 @@ Beyond the Deposit checks at the top of this page, the posted job has to be the 
 | `archivalGroup` names a different Archival Group from the Deposit's | `400 Bad Request`, naming both. Compared by repository path, so naming the group on the Storage API host is not a mismatch |
 | A Binary to add or patch has an `origin` outside the Deposit's `files` location | `400 Bad Request`, naming the offending origin |
 | The Deposit is locked by somebody else | `409 Conflict` |
+| A Binary to add or patch has a virus recorded against its file, and nobody has acknowledged that file | `422 Unprocessable Content`, naming the files. See [Files with a virus](#files-with-a-virus) |
 
 You do not need to hold a [lock](../deposits#locking-a-deposit) to run a job; you just can't run one against a Deposit somebody else has locked.
 
@@ -246,6 +252,86 @@ The Storage API allows only one active Import Job per Archival Group. If another
   href="https://github.com/digirati-co-uk/digital-preservation-docs/blob/main/preservation-docs-client/p08_import_jobs/execute_diff.py"
   description="Posts the diff reference and prints the result that comes back."
 />
+
+### Files with a virus
+
+**The API won't preserve a file in which a virus was found, until somebody who is allowed to has acknowledged that file.**
+
+The diff tells you first. If the [pipeline](../tool-outputs-and-pipelines) or the Deposit's own METS recorded a virus against a file the job would add or patch, the diff lists it:
+
+```json
+{
+  "infected": [
+    {
+      "id": "https://preservation.example/repository/etheses/12345/objects/thesis.pdf",
+      "path": "objects/thesis.pdf",
+      "virusFound": "Eicar-Test-Signature FOUND",
+      "digest": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+    }
+  ]
+}
+```
+
+A file counts as infected if either the Deposit's own scan output or its METS records a virus against it.
+
+Post a job that has one, and the answer is `422`, naming the files nobody has acknowledged and what was found:
+
+> A virus was found in 1 file(s) this import job would preserve, and 1 of them haven't been acknowledged: objects/thesis.pdf (Eicar-Test-Signature FOUND). Remove or replace them in the deposit and run the pipeline again, or, to preserve them as they are, acknowledge them first: POST them to the deposit's infectedfiles/acknowledgements.
+
+Usually the right answer is the first one: take the file out.
+
+#### Acknowledging an infected file
+
+The Import Job has nothing to say about this. An Import Job describes what changes in the repository; the virus is a fact about a file in the Deposit, and so is the decision to keep it. So you acknowledge on the Deposit, naming each file and what was found, as the diff gave them:
+
+```
+POST /deposits/e56fb7yg/infectedfiles/acknowledgements
+```
+
+```json
+[
+  {
+    "path": "objects/thesis.pdf",
+    "virusFound": "Eicar-Test-Signature FOUND",
+    "digest": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+  }
+]
+```
+
+`digest` is optional. Send the one the diff gave you and you are held to it: if the file has been replaced since, the answer is `422`. Leave it out and you acknowledge whatever content is at that path now. Either way, the content's digest is what is recorded.
+
+The response is every acknowledgement the Deposit has, and `GET` on the same address returns the same list:
+
+```json
+[
+  {
+    "path": "objects/thesis.pdf",
+    "virusFound": "Eicar-Test-Signature FOUND",
+    "digest": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+    "acknowledgedBy": "https://preservation.example/agents/tom",
+    "acknowledged": "2026-12-09T18:02:50Z"
+  }
+]
+```
+
+Then post the Import Job as you would any other. The diff, and the job that runs, show `acknowledgedBy` and `acknowledged` on each file in `infected`.
+
+| | |
+|---|---|
+| **Who may acknowledge** | A signed-in person. A machine client only if its [known client](../authentication#being-a-known-client) entry has `allowInfectedFiles`, which is off unless set. Anyone else gets `403 Forbidden`. |
+| **What you can acknowledge** | Only a file in the Deposit that has that detection recorded against it now. Anything else is `422`: a clean file, a file that isn't there, or a `virusFound` that isn't what the scan found. You can't acknowledge in advance. Nor a file replaced since it was scanned, whose content the platform can't pin down: run the pipeline again first. |
+| **What it covers** | That content, at that path, with that detection. If a later scan finds another infected file, or something different in the same file, or the file is replaced with different content, the job is refused again until that is acknowledged too. |
+| **A locked Deposit** | If somebody else holds the [lock](../deposits#locking-a-deposit), `409 Conflict`, as for running the job. |
+| **Acknowledging twice** | Changes nothing. The first record stands, with who made it. |
+| **Who then runs the job** | Anyone who could run it otherwise. The decision is the acknowledgement, and it's on record; the job doesn't have to come from the same caller. |
+| **How long it's kept** | For good. Like the rest of what the platform records about a Deposit, it outlives the Deposit's files. |
+
+Four more things to know:
+
+- **`infected` is worked out by the API every time,** from the Deposit. One you send on a job you wrote yourself is ignored and replaced, `acknowledgedBy` included.
+- **On a job you wrote yourself, it goes by each Binary's `origin`,** the file the bytes come from, and not by its `id`. Giving an infected file another name in the repository doesn't make it a different file.
+- **Only files being added or patched count.** An infected file that is already preserved and unchanged doesn't block a later version.
+- **A file that wasn't fully scanned is different.** It's in `notScanned`, and the API preserves it without being asked.
 
 ## Suppressing the Activity Stream event
 

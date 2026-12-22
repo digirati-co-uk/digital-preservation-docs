@@ -96,14 +96,16 @@ The label beside each row's checkbox is the important column. It says **where th
 | `Deposit` | In the workspace but not in the METS. | Usually a file you have just uploaded. [Add it to the METS](#adding-files-to-the-mets), or delete it if it should not be part of the object. |
 | `Mets` | In the METS but not in the workspace. | Normal on an update you did not export. The file is safely preserved; it is simply not here. |
 
-The rest of the columns: the name (with the full path on hover), a links column, the first eight characters of the checksum, the size, the content type, the PRONOM identification, and a last column for the virus scan or a link to a tool report.
+Beside `mets.xml`, a small IIIF logo opens the deposit [as a IIIF Manifest](../../preservation-api/iiif#a-deposit-as-a-manifest), where an instance has that switched on: a placeholder canvas per file, with the structure and access conditions the preserved object's manifest will have.
+
+The rest of the columns: the name (with the full path on hover), a links column, the first eight characters of the checksum (hover over it to see where the digest came from, such as *"Digest declared: BagIt; observed: S3"*), the size, the content type, the PRONOM identification, and a last column for the virus scan or a link to a tool report.
 
 Some rows behave specially:
 
 * The **METS file** is a link that opens the document itself as XML. It cannot be selected or deleted.
 * The **`metadata` folder** is collapsed. Its row says how many files are in it, and the chevron expands it. These are [tool outputs](../../preservation-api/tool-outputs-and-pipelines), not content — you generally do not need to look at them, and you are not allowed to delete them.
 * Files that are a **tool report** (Brunnhilde's HTML report, for instance) are links that open the report in a new tab, rendered rather than downloaded.
-* A file that failed a **virus scan** shows a red ☣, and the page carries a red banner listing every such file.
+* A file that failed a **virus scan** shows a red ☣, and the page carries a red banner, "Files with viruses", listing every such file. Remove or replace them and run the pipeline again. They are preserved only if somebody [acknowledges each one](../import-jobs#files-with-a-virus), which the import job page asks you to do. In the list of pipeline runs, a run that found one says so beside its status.
 * The `objects` and `metadata` folders themselves, and `metadata/ad-hoc`, have no checkbox: they are part of the structure and cannot be removed.
 * A BagIt deposit says so in a line at the top of the table, and its BagIt files are hidden.
 
@@ -125,6 +127,8 @@ Two rules the dialogue will not let you break: files must go **in or below `obje
 The dialogue has a size limit: 2 GB, unless your instance has been set up with a different one. A larger file is refused as soon as you choose it, with *"File is too large to upload here"*, and **Upload file** stays disabled; the platform refuses an oversized upload too, so the limit cannot be got round. Below the limit, the whole file is still read into your browser's memory to hash it and then sent in a single request — one file at a time, with no resume if the connection drops. If the browser cannot compute the checksum (usually because it has run out of memory on a big file) the dialogue says so, rather than letting you upload without one.
 
 For large or numerous files, put them into the workspace directly (**Open Deposit location** in the Actions menu takes you to it) and then use **Refresh storage** so the platform sees them.
+
+A file placed this way doesn't have the checksum the dialogue would have computed, and the platform needs a SHA-256 for every file before it will preserve it. Either [run the pipeline](#running-the-pipeline), which computes one, or declare it on the object as you upload it. The AWS console's own SHA-256 option is not enough for a file over 16 MB, because what it stores is not a checksum of the whole file. [Large files and multipart uploads](../../preservation-api/deposits#templates) explains why, and how to declare the checksum, in the console or from a script.
 </Aside>
 
 ### Creating folders
@@ -158,26 +162,49 @@ Neither button is enabled until you pick one. Things that cannot be deleted: any
 
 ### Access conditions, rights and record identifiers
 
-Clicking the **name** of a file or folder (rather than the row) opens the metadata dialogue for it. This is where the object is described for access purposes, and it holds four things.
+Clicking the **name** of a file or folder (rather than the row) opens the metadata dialogue for it. This is where the object is described for access purposes. The access choices are labelled from the API's [access condition profile](../../preservation-api/vocabularies#access-conditions), so the names below are the defaults. At Leeds they read *Protected Access Level* and *Copyright Statement*.
 
-**Access Restriction(s)** — a multi-select of the access conditions this platform recognises, fetched from the API's [vocabulary](../../preservation-api/vocabularies) so the list is always the current one. Ctrl+click deselects.
+**Access Restriction(s)** — the access conditions this platform recognises, fetched from the profile so the list is always the current one. Ordinarily a single choice, where *(inherit from parent)* clears the item's own value so it takes whatever applies further up. An instance whose profile allows several restrictions at once gets a multi-select instead, where Ctrl+click deselects. So does an item that already carries several restrictions, whatever the profile says, so that saving the dialogue never drops one.
 
 **Rights statement** — a single choice from the rightsstatements.org and Creative Commons vocabularies, plus two special entries at the top which are the subtle part:
 
 | Choice | What it means |
 |---|---|
 | *(inherit from parent)* | This item asserts nothing. It takes whatever applies further up. |
-| *(none — do not inherit)* | This item asserts that it has **no** rights statement, and inheritance stops here. |
+| *(not chosen — do not inherit)* | No rights statement has been chosen for this item, and that is recorded: inheritance stops here. |
 
 Those two are not the same thing, and the difference survives into the preserved METS. The first leaves the item silent; the second records an explicit, empty assertion, which is the only way to say "the statement on the folder above does not apply to this file" without putting a different statement on it.
 
 **Record Identifiers** — pairs of a source and a value, identifying the catalogue record this item corresponds to. **Add another** adds a row; the sources offered are configured per instance (at Leeds, EMu and the Identity Service). If a file already carries an identifier from a source that is no longer in the list, that source is kept as an option so you do not lose it by saving.
 
+**Extent**, for audio, video and images only (including Ogg and MXF files): the file's duration, or its width and height. A value the pipeline measured is shown, not offered. Where nothing was measured — the pipeline wasn't run, or couldn't read the file — you can enter it, as `H:MM:SS`, `M:SS` or seconds, and it is recorded as entered by hand. If the pipeline measures the file later, its measurement is used instead, and what you entered stays in the METS as a record. A width or height must be a whole number of pixels; a value that isn't one, or a duration that can't be read, stops the save with a message, and nothing in the dialogue is saved. It matters most for audio and video with time-based parts in the logical structure, which mean nothing in a IIIF viewer without a duration.
+
 **File Links**, for files only, relate one file to another — a transcript to its recording, captions to a video. Choose a role and a target file and click **Add**. Linked files show arrows in the table's links column: → from the file that declares the link, ← on the file it points at, and hovering either highlights the other row.
+
+#### On an instance with a statement profile
+
+An instance can configure a [statement profile](../../mets/derived-access-conditions), as Leeds does. The dialogue then changes:
+
+**Statement** (at Leeds, **Copyright Statement**) replaces the rights statement dropdown. It's a single choice from the instance's own statements, grouped by category, with *(inherit from parent)* to clear the item's own value. It's inherited like the restriction. The chosen statement's description appears beneath it, with its key and its identifiers in other systems (at Leeds, the EMu SPRIG and IRN). A link under it, **What each statement means and produces**, opens the [Access conditions page](#the-access-conditions-page) in a new tab. You don't choose a rights statement: the platform writes the one the statement implies.
+
+**Derived conditions** (at Leeds, the **Access Tier**) — you never choose these. The dialogue recomputes them as you change the restriction and statement, and marks them *(computed)*, so you can see the consequence of a decision before saving. If you set the item back to *(inherit from parent)*, it shows what the item will have from what it inherits. An item with no access conditions on it or above it gets no tier, and the dialogue says so. Every save recomputes the whole document, so changing a folder's restriction changes the tier of everything below it.
+
+**Preview IIIF rights** shows what a IIIF manifest will say for the item: the `rights` URI and the `requiredStatement` text for its effective statement, and which statement that is when it's inherited. **Preview METS access conditions**, at the end of the dialogue, shows the `mods:accessCondition` elements the item will carry after saving, with a note on each computed one. Nothing in either preview is saved, and the IIIF text is never written to METS.
+
+#### The Access conditions page
+
+**Access conditions**, in the side menu, is a read-only reference for the instance's access condition profile, for anyone choosing values or explaining them. It shows the profile's name and version, then:
+
+- **Try it:** choose a restriction and a statement, and see the derived conditions, the rights statement, the public text and the `mods:accessCondition` elements a save would write. The matching cell of the matrix is outlined.
+- **The matrix** each derived condition is worked out from: restrictions against categories, including the rows and columns for "nothing set" and "a value the profile doesn't know".
+- **The statements,** with their keys, identifiers in other systems, when to use each, and what each produces at each restriction.
+- **What is written to the METS:** the keys and identifiers for each kind of value.
+
+**Print or save as PDF** prints it without the top bar and side menu, and **Download statements (CSV)** gives the statements table as a spreadsheet. It's worked out from the same profile, by the same code, as the METS the dialogue writes, so it can't disagree with a save. On an instance with no statement profile, it's a short page listing the restrictions and rights statements.
 
 #### How inheritance works
 
-Access conditions, rights and record identifiers are all inherited, and the file table shows you the result: a value in **bold italics** is set on that item itself. An *inherited* value is there too, but it is **hidden until you hover over the row** (or move focus into it), when it fades in. So in the ordinary Leeds arrangement — access set once on `objects/` — the one file you have restricted shows its own value in bold at all times, and the rest look blank until you hover.
+Access conditions, rights, statements, derived conditions and record identifiers are all inherited, and the file table shows you the result: a value in **bold italics** is set on that item itself. It uses the profile's short labels where it has them (at Leeds `PA1`, `InC low risk, orphan 2039`, `Tier 1`), with the full label on hover. With a statement profile, the rights statement is shown only when it isn't the one the statement implies. An *inherited* value is there too, but it is **hidden until you hover over the row** (or move focus into it), when it fades in. So in the ordinary Leeds arrangement — access set once on `objects/` — the one file you have restricted shows its own value in bold at all times, and the rest look blank until you hover.
 
 <Aside type="caution">
 Because an inherited value is invisible at rest, a blank metadata cell does not mean "no value": it
@@ -190,7 +217,8 @@ The rules the platform follows are worth knowing, because they are not simply "n
 * A **folder** takes its own value if it has one, otherwise its parent's effective value. Straightforwardly upward.
 * A **file** takes its own value if it has one, then walks up the folder tree. For access and rights the physical tree always wins: only if nothing from the file up to the root says anything does the platform fall back to the [logical structure](#logical-structure), and then only when the file belongs to exactly one range — if two ranges disagree there is no safe answer, and the file is left with nothing.
 * **Record identifiers** are the exception and go the other way round: a file's single logical range is consulted *before* the folder tree, because the range is usually the catalogue record the file represents. A range with nothing to say does not erase what a folder above asserts.
-* An **explicitly empty rights statement** stops inheritance rather than passing it on — the *(none — do not inherit)* choice above.
+* An **explicitly empty rights statement** stops inheritance rather than passing it on — the *(not chosen — do not inherit)* choice above.
+* A **derived condition** is carried by every item that has an access level, statement or rights statement of its own (a rights statement kept from before the profile counts), computed from that item's effective restriction and statement, and inherited per type by everything that has none. An item with no access conditions on it or above it gets none.
 
 <Aside type="note">
 A file that ends up with no effective access condition at all, in a deposit where other files have one, is almost certainly a mistake — a file added to the workspace but left out of the logical structure that was carrying the access. It is worth checking the metadata column for blanks before you preserve.
@@ -215,10 +243,10 @@ A logical structure is a tree of *ranges*, each with a name, a type (from the vo
 
 Files can also be dragged: onto another file to place them precisely, or onto a range to move them into it.
 
-Edits here are held **in your browser** until you save. The tab shows a pulsing dot while there are unsaved changes, the **Save** button turns amber, and the browser warns you if you try to leave the page. **Delete** removes the whole structure, and does not touch the files or the physical structure.
+Edits here are held **in your browser** until you save. The tab shows a pulsing dot while there are unsaved changes, the **Save** button turns amber, and the browser warns you if you try to leave the page. **Delete** removes the whole structure, and does not touch the files or the physical structure. On an instance with a statement profile, a range's derived conditions (at Leeds, its tier) are computed when you save: after you change a range's access, its row and the rows below it show none until then, though the dialogue still previews them.
 
 <Aside type="tip">
-Time segments are entered as `HH:MM:SS` (or `MM:SS`), and image regions as four pixel coordinates. If a file pointer came from a third-party METS with area attributes the editor does not understand, it says so and leaves them alone — unless you set a time or region yourself, which replaces them.
+Time segments are entered as `HH:MM:SS` (or `MM:SS`), and image regions as four pixel coordinates. The editor shows how long the file is, and the structure shows a warning beside a part that ends after its file does, that ends before it begins, or that is timed on a file with no recorded duration — or whose measured durations disagree, so it can't be checked. These are warnings, not refusals: correct the part, or record the file's duration in its metadata dialogue. If a file pointer came from a third-party METS with area attributes the editor does not understand, it says so and leaves them alone — unless you set a time or region yourself, which replaces them.
 </Aside>
 
 ### Running the pipeline

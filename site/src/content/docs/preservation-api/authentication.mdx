@@ -113,6 +113,7 @@ That list is configuration on the API, keyed by the app id in your token. Each e
 |---|---|
 | `name` | The friendly name your actions are attributed to, in preference to whatever `X-Client-Identity` you send. |
 | `depositBucket` | Optional. An S3 bucket of your own in which your [Deposits](../deposits) are created, instead of the platform's default working bucket. |
+| `allowInfectedFiles` | Optional, and off unless set. Whether you may acknowledge, for preservation, a file in which the virus scan found something. Without it you can't, so an Import Job of yours that would add or patch such a file is refused. With it, you still have to acknowledge each file by name. See [Files with a virus](../import-jobs#files-with-a-virus). |
 
 Being listed is what makes your attribution trustworthy rather than self-asserted, so it is worth asking for. You supply your app id (the client id of your registration); the operator supplies the name.
 
@@ -130,10 +131,10 @@ Authentication is currently the whole of the access decision: any caller holding
 
 Two groups of routes are anonymous by design, because they are read by a IIIF viewer in a browser that has no token of its own:
 
-* `GET`/`POST /deposits/{id}/iiif-token/{token}` — a Deposit as a IIIF Manifest, reached by first calling `GET /deposits/{id}/iiif` *with* your token, which redirects to a one-off tokenised URL.
-* `GET /media/{token}/...` — the images referenced by such a Manifest.
+* `GET /deposits/{id}/iiif-token/{token}` — a Deposit as a IIIF Manifest, reached by first calling `GET /deposits/{id}/iiif` *with* your token, which redirects to a short-lived tokenised URL. It is guarded by that short-lived URL token rather than by a bearer token, and it is behind the `EnableIiifMediaEndpoints` feature flag, so it may not be switched on in your instance.
+* `GET /placeholders/...` — the placeholder images painted on the canvases of a IIIF Manifest. They are chosen by a file's format, never by the file, so they say nothing about what is preserved, and need no token at all.
 
-Both are guarded by that short-lived URL token rather than by a bearer token, and both are behind the `EnableIiifMediaEndpoints` feature flag, so they may not be switched on in your instance. See [IIIF](../iiif). Every other operation requires a bearer token.
+See [IIIF](../iiif). Every other operation requires a bearer token.
 
 ## Running locally without auth
 
