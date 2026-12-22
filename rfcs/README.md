@@ -8,6 +8,7 @@
 1. [008 Editing METS the platform did not write](008-editing-third-party-mets.md)
 1. [009 Preserving files larger than 5 GB](009-large-files.md)
 1. [011 Content download](011-content-download.md)
+1. [012 Why large Fedora commits are slow, and what to do about it](012-fedora-commit-time.md)
 
 * Fedora - linked data platform, Vanilla Fedora API.
 * Storage API - Sits in front of Fedora. API to organise a repository with Containers (folders), store versioned Archival Groups, that contain Binaries (and Containers).
