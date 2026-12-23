@@ -212,6 +212,10 @@ follow the replies.
   per resource. We tried it on 7.1.0 ([the patch](012-files/fetch-object-once.patch), one method). At
   2,000 files, the commit up to the first event fell from 135 s to 33 s, and the risky step no longer
   showed in thread dumps. That project's 322 tests pass. It doesn't speed up events or reading back.
+  The same change on Fedora's current `main`, with two new tests, is a
+  [draft pull request in Digirati's fork](https://github.com/digirati-co-uk/fcrepo-storage-ocfl/pull/1). It's there
+  to be seen, and to be offered to Fedora if the maintainers want it. It hasn't been submitted to them,
+  and it isn't a patched Fedora for us to run: that is still decision D1.
 - **fcrepo:** propose a way not to build events when nothing is listening. Fedora already has
   `Transaction.suppressEvents()`, but only its reindexer calls it.
 
@@ -308,7 +312,7 @@ into why. We haven't run Fedora's suite against this build.
 |---|---|---|
 | **A. No patch.** Do C1, C2, C6 and C7, and wait for upstream | Official software only | The final storage steps, and most of the event cost, stay |
 | **B. PR 154 in our own image** | Fixes all three places at once. Tested locally. Replaces one jar | All the downsides above |
-| **C. A smaller patch of our own in Fedora:** fetch the object once in the final steps, and skip unused events | Smaller and easier to reason about. With C2, it covers the import's three costs | Changes two Fedora components. The first half is built and tested locally (C3). **The events half isn't.** Nobody else has reviewed either. Browsing wide containers stays slow |
+| **C. A smaller patch of our own in Fedora:** fetch the object once in the final steps, and skip unused events | Smaller and easier to reason about. With C2, it covers the import's three costs | Changes two Fedora components. The first half is built and tested locally (C3, and a [draft pull request in Digirati's fork](https://github.com/digirati-co-uk/fcrepo-storage-ocfl/pull/1)). **The events half isn't.** Nobody else has reviewed either. Browsing wide containers stays slow |
 | **D. Limit how many files an import or a group may hold** | No Fedora change | Lets a software limit decide how collections are modelled. Splitting one group's import would shorten each commit's window, but leaves extra OCFL versions and a part-imported group if a later commit fails (section 8) |
 
 **Proposed:** A now, with B on dev only (C4) to learn what it is worth on real data. Take B to test and
