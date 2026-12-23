@@ -7,6 +7,8 @@
 1. [005 Access Control](005-access-control.md)
 1. [008 Editing METS the platform did not write](008-editing-third-party-mets.md)
 1. [009 Preserving files larger than 5 GB](009-large-files.md)
+1. [010 Fedora transaction improvements](010-fedora-transaction-improvements.md)
+1. [010A Ingress file management](010A-ingress-file-management.md)
 1. [011 Content download](011-content-download.md)
 1. [012 Why large Fedora commits are slow, and what to do about it](012-fedora-commit-time.md)
 
@@ -20,4 +22,3 @@ Some applications in DLIP, like IIIF-Builder, have the privilege of calling the 
 
 The Storage API has no state of its own, it is a proxy to Fedora.
 But the Preservation API keeps track of things in a (relatively simple) database. It has more "model".
-
