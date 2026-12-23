@@ -10,6 +10,7 @@
 1. [010 Fedora transaction improvements](010-fedora-transaction-improvements.md)
 1. [010A Ingress file management](010A-ingress-file-management.md)
 1. [011 Content download](011-content-download.md)
+1. [012 Why large Fedora commits are slow, and what to do about it](012-fedora-commit-time.md)
 
 * Fedora - linked data platform, Vanilla Fedora API.
 * Storage API - Sits in front of Fedora. API to organise a repository with Containers (folders), store versioned Archival Groups, that contain Binaries (and Containers).
