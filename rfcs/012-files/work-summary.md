@@ -19,19 +19,21 @@ The cost hits three places:
 
 On the 2,797-file import on dev, about 32 minutes came after the bytes were already in S3. In local tests, the ocfl-java patch (PR 154) cut a 2,800-file commit from 403 s to 57 s, or 27 s with larger caches too. Upstream has postponed that patch.
 
+**On dev, with [PR #592](https://github.com/digirati-co-uk/digital-preservation/pull/592) deployed** (baseline, 23 Dec, Fedora 7.1.0), the commit returned about 14 and a half minutes after the last file reached S3, against a target of 10. Nearly 12 of those were events. The result was then saved in half a second, and a 50-file update committed in 5 seconds. See the [D4 page](d4-good-enough.md#the-baseline-23-december-2026).
+
 ## The work
 
 | | Work | Where | Size | Status |
 |---|---|---|---|---|
-| **C2** | **#515:** after a commit, get the version from the OCFL inventory, not by building the whole group. Also check whether updates need to load the whole existing group before they start | digital-preservation | Small to medium | [PR #592](https://github.com/digirati-co-uk/digital-preservation/pull/592) open, with e2e checks in [e2e PR #153](https://github.com/digirati-co-uk/digital-preservation-e2e-tests/pull/153) |
+| **C2** | **#515:** after a commit, get the version from the OCFL inventory, not by building the whole group. Also check whether updates need to load the whole existing group before they start | digital-preservation | Small to medium | **Merged and on dev** on 23 Dec: [PR #592](https://github.com/digirati-co-uk/digital-preservation/pull/592), with e2e checks in [e2e PR #153](https://github.com/digirati-co-uk/digital-preservation-e2e-tests/pull/153). Large-import and update tests [passed](https://github.com/digirati-co-uk/digital-preservation/issues/515#issuecomment-7998237259). The error paths [passed too](https://github.com/digirati-co-uk/digital-preservation/issues/515#issuecomment-8001596765) |
 | **C3** | Take the evidence and two small fixes upstream: (a) ocfl-java #153 and PR 154; (b) fcrepo-storage-ocfl: fetch the object **once** in `moveStagedHeadersToCache()`; (c) fcrepo: don't build events when nothing is listening | Upstream | Small | **(a) done** by Tom on 22 Dec. **(b) and (c) raised** on 23 Dec in [fcrepo issue 2408](https://github.com/fcrepo/fcrepo/issues/2408), which offers a pull request for (b), with a test. The change for (b) is a [draft pull request in Digirati's fork](https://github.com/digirati-co-uk/fcrepo-storage-ocfl/pull/1); (c) is a proposal only. What's left is to follow the replies |
-| **C1** | Raise Fedora's four cache sizes from their defaults of 512 and 1,024. Check that each setting name reaches Fedora unchanged: the bootstrap turns `_` into `.`, so `id_map` can't be set until [preservation-ops PR #103](https://github.com/uol-dlip/preservation-ops/pull/103) is merged and its image is in use. Measure memory use before and after | preservation-ops, dev first | Small, plus a bootstrap fix | Bootstrap fix in PR #103, approved but not merged (`__` sets a literal `_`). Cache sizes after a baseline on dev |
+| **C1** | Raise Fedora's four cache sizes from their defaults of 512 and 1,024. Check that each setting name reaches Fedora unchanged: the bootstrap turns `_` into `.`, so `id_map` can't be set until the image from [preservation-ops PR #103](https://github.com/uol-dlip/preservation-ops/pull/103) is in use. Measure memory use before and after | preservation-ops, dev first | Small, plus a bootstrap fix | **Next.** The bootstrap fix, PR #103, is merged (`__` sets a literal `_`). The [baseline](d4-good-enough.md#the-baseline-23-december-2026) to compare with was taken on 23 Dec |
 | **C4** | Build a Fedora image with **only** the patched `ocfl-java-core` jar, and time a large import on dev. Turn on `DEBUG` logging for `org.fcrepo.kernel` to get phase timings. Check the stored objects as in section 6 | ops, dev only | Medium | After C1 |
 | **C6** | Check whether disk throughput limits the commit. Uploading ran at about 132 MB/s, which matches the volume's default (125 MiB/s, or 131 MB/s), but checksumming ran at about 140 MB/s, slightly over it. Look at the CloudWatch volume metrics and Fargate's limits by task size | ops | Small | Any time |
 | **C7** | #445 (fewer requests per binary), plus reading large files from S3 in parallel ranges, retrying a range that fails | digital-preservation | Medium to large | Last |
 | **C5** | Decide whether the patched Fedora goes beyond dev | Team and Leeds | Decision | After C4 and upstream's answer |
 
-**Suggested order:** C2 and C3 now. Then agree D4 (what counts as good enough), and once [PR #592](https://github.com/digirati-co-uk/digital-preservation/pull/592) is deployed to dev, take a baseline there, so it doesn't include the old read-back. After that, add C1, then C4, timing each one. C6 can be done at any time, and C7 comes last.
+**Suggested order:** C2, C3, agreeing D4's targets and the baseline on dev are done, apart from C2's error-path tests and following C3's replies. Next, add C1, then C4, timing each one. C6 can be done at any time, and C7 comes last.
 
 ### C3 (b) and (c): can we do them ourselves?
 
@@ -75,7 +77,7 @@ So for (b) and (c), the realistic in-house route is option C on dev. C4 tests PR
 - **D1:** Should a patched Fedora run beyond dev? Leeds should be involved. *Proposed: not yet.*
 - **D2:** If so, use PR 154, or our own smaller patch? *Proposed: PR 154.*
 - **D3:** Who owns the patched build?
-- **D4:** What counts as good enough without the patch? *Targets agreed on 23 Dec: see the [D4 page](d4-good-enough.md). Still open: the largest group Leeds expects, and accepting the risky window.*
+- **D4:** What counts as good enough without the patch? *Targets agreed on 23 Dec, and speed misses its target with the default caches: see the [D4 page](d4-good-enough.md). Still open: the largest group Leeds expects, and accepting the risky window.*
 
 ## Docs to correct
 
