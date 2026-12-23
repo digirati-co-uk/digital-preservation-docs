@@ -231,9 +231,13 @@ follow the replies.
 finish the OCFL work first, then do the database work in one transaction, and to repair the database by
 reindexing if that fails. It isn't in 7.1.0. The final storage steps would still run before the database
 is updated, so they'd still be worth shortening. The plan covers a failed database transaction. Whether
-it would also cover Fedora stopping, as in section 3, isn't stated. It also needs new work first: the same
-comment notes that Fedora can't yet reindex an OCFL object that is already in its database. So today it
-could repair a failed create, but not a failed update.
+it would also cover Fedora stopping, as in section 3, isn't stated.
+
+**Reindexing has a limit on large groups.** The same comment says Fedora can't reindex an OCFL object that
+is already in its database, but `fcr:reindex` did so when we [tested on dev](https://github.com/digirati-co-uk/digital-preservation/issues/447#issuecomment-7312907580),
+on 6.5.1 with a 13-binary group. A 2,797-binary group failed, because the reindex outlasted Fedora's
+3-minute session timeout. In 7.1.0's source, a running Fedora doesn't skip objects it has already
+indexed; we haven't tested that version.
 
 **Done when** we know whether, and roughly when, a release might include them.
 
