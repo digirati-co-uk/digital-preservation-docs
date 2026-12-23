@@ -5,6 +5,7 @@ Local only: Docker, Python 3 and Bash. Every credential here is a default for a 
 
 | File | What |
 |---|---|
+| [`work-summary.md`](work-summary.md) | Short summary of the RFC's work items, their status and the decisions needed |
 | `up.sh` | Starts one Fedora, with its own database and S3 prefix |
 | `drive.py` | Imports N tiny files as our importer does, times the commit's phases, reads the container back, then updates up to 50 files |
 | `crash.py` | Kills Fedora during the final storage steps, restarts it, and asks for the group |
