@@ -15,7 +15,7 @@
 | **5. Memory** | Peak Fedora heap stays **under 75%** of its maximum with the larger caches | Not measured |
 | **6. Risk** | Digirati and Leeds **accept the window** at that largest size, with the conditions below | About 3 minutes for the test import |
 
-The test import is the one already used on dev: about 2,800 files and 38.7 GB. The 7.1.0 figures are from 16 December 2026, in the [staging capacity note](https://github.com/digirati-co-uk/digital-preservation/blob/main/docs/internals/fedora-staging-capacity.md). The 6.5.1 figures are in section 2 of the RFC.
+The test import is the one already used on dev: about 2,800 files and 38.7 GB. The 7.1.0 figures are from 10 December 2026, in the [staging capacity note](https://github.com/digirati-co-uk/digital-preservation/blob/main/docs/internals/fedora-staging-capacity.md). The 6.5.1 figures are in section 2 of the RFC.
 
 **These numbers are judgements.** Please change them if they look wrong, but before the baseline is run.
 
@@ -29,7 +29,7 @@ The test import is the one already used on dev: about 2,800 files and 38.7 GB. T
 
 ## Why size matters most
 
-The extra time grows with the square of the number of files. Scaling today's figures up, by arithmetic and not measurement:
+The extra time grows with the square of the number of files. Scaling today's figures up, by arithmetic and not measurement (in the local test, growth from 2,000 to 2,800 files was slower than a square, so these may be too high):
 
 | Files in a new group | Extra time today | If the 10-minute target is met | Risky window |
 |---|---|---|---|
@@ -44,7 +44,7 @@ So passing at 2,800 files says little about 10,000. By about 5,000 files the who
 
 ## The risky window
 
-For the test import it was 3 minutes 17 seconds, on Fedora 6.5.1. The patch shortens it. Nothing else proposed here does.
+For the test import it was 3 minutes 17 seconds, on Fedora 6.5.1. Only a patch shortens it: PR 154, or the [one-method fix](https://github.com/digirati-co-uk/fcrepo-storage-ocfl/pull/1) for this window alone.
 
 **How likely is it?** If Fedora stopped unexpectedly once a month, at a random moment, the chance of hitting the window during one such import would be about 1 in 13,000. That is only an illustration: the monthly rate is made up, and a very large commit may itself make a failure more likely.
 

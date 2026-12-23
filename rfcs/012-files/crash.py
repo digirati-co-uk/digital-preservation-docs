@@ -1,9 +1,11 @@
-"""Mimic our importer against a local Fedora: one tx, an AG, objects/, N small files (PUT, GET, PATCH title, GET), commit.
-Then an update import touching 50 existing files, and the wide read-back. Prints one JSON line per N."""
+"""Kill a local Fedora during the final storage steps of a commit that creates an N-file group. Then check, from S3
+alone, whether OCFL has a complete v1 (every file in the inventory's manifest, against its digest), restart Fedora,
+and ask for the group. Prints one JSON line. Usage: crash.py <port> <label> <container> <files>
+The S3 prefix is the container's name without "fx-", as up.sh sets it. The helper code is the same as drive.py's."""
 import sys, time, json, hashlib, http.client, base64, re, subprocess, threading
 port, label, container, ns = int(sys.argv[1]), sys.argv[2], sys.argv[3], [int(x) for x in sys.argv[4].split(',')]
 AUTH = 'Basic ' + base64.b64encode(b'fedoraAdmin:fedoraAdmin').decode()
-import socket
+import os, socket
 class C(http.client.HTTPConnection):
     def connect(self):
         super().connect(); self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -60,7 +62,27 @@ while th.is_alive():
     t=subprocess.run(['docker','exec',container,'jstack','1'],capture_output=True,text=True).stdout
     if 'moveStagedHeadersToCache' in t:
         subprocess.run(['docker','kill',container],capture_output=True); res['killed_in']='moveStagedHeadersToCache'; break
-th.join(); print(json.dumps(dict(ag=ag,**res)),flush=True)
+th.join()
+def ocfl_in_s3():
+    """Copy the prefix out of MinIO and check the group's object: head version, and each manifest file's digest."""
+    env=dict(os.environ, MSYS_NO_PATHCONV='1'); vol='fx-ocfl-check'; prefix=container[3:]
+    def run(*a): return subprocess.run(['docker',*a],capture_output=True,text=True,env=env,check=True).stdout
+    run('volume','create',vol)
+    try:
+        run('run','--rm','--network','fx','-v',vol+':/o','--entrypoint','sh','minio/mc:latest','-c',
+            f'mc alias set m http://fx-minio:9000 minioadmin minioadmin >/dev/null && mc mirror -q m/ocfl/{prefix} /o >/dev/null')
+        # The object's root is the shallowest inventory.json that has the group's id.
+        found=run('run','--rm','-v',vol+':/o','postgres:14','sh','-c',f"""grep -rlE '"id" *: *"info:fedora{ag}"' /o --include=inventory.json""").split()
+        if not found: return dict(s3_head=None)
+        root=min(found,key=len).rsplit('/',1)[0]
+        inv=json.loads(run('run','--rm','-v',vol+':/o','postgres:14','cat',root+'/inventory.json'))
+        sums=run('run','--rm','-v',vol+':/o','postgres:14','sh','-c',f"cd '{root}' && find . -type f -path './v*/content/*' -exec {inv['digestAlgorithm']}sum {{}} +")
+        have={f.removeprefix('./'):d for d,f in (l.split(None,1) for l in sums.splitlines())}
+        want={f:d for d,fs in inv['manifest'].items() for f in fs}
+        return dict(s3_head=inv['head'],digest=inv['digestAlgorithm'],manifest_files=len(want),
+                    verified=sum(have.get(f)==d.lower() for f,d in want.items()))
+    finally: run('volume','rm',vol)
+res.update(ocfl_in_s3())
 subprocess.run(['docker','start',container],capture_output=True)
 for _ in range(90):
     time.sleep(2)
@@ -68,4 +90,5 @@ for _ in range(90):
         c.close(); c.request('GET','/fcrepo/rest/',headers={'Authorization':AUTH}); x=c.getresponse(); x.read()
         if x.status==200: break
     except Exception: pass
-c.close(); x,_d=r('GET',ag,ok=(200,404,410)); print('Fedora after restart, GET group ->',x.status)
+c.close(); x,_d=r('GET',ag,ok=(200,404,410)); res['get_after_restart']=x.status
+print(json.dumps(dict(ag=ag,files=n,**res)),flush=True)

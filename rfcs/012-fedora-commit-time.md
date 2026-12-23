@@ -15,9 +15,10 @@ long.
 - **For a group with thousands of files, most of the commit isn't moving bytes.** It is one software
   inefficiency, met several times over. To read one file from an OCFL object, Fedora's storage library
   (ocfl-java) first builds a map of every file in the object. Fedora does that for each resource in
-  turn, so the time grows with the square of the number of files when a group is
+  turn, so the time grows with roughly the square of the number of files when a group is
   created or mostly rewritten. (It's the number of files changed times the number in the group, so a small
-  update to a large group is quick.)
+  update to a large group is quick: changing 50 files in a 2,800-file group took about 4 seconds to
+  commit locally.)
 - **It is a reliability problem as well as a slow one.** Part of this work happens after S3 has the
   new version but before Fedora's database commits. If Fedora dies in that window, the Archival Group
   needs a manual repair.
@@ -35,9 +36,9 @@ version per transaction.
 | Claim | Basis |
 |---|---|
 | The cause, and where Fedora does it | Read in the source of Fedora 7.1.0, fcrepo-storage-ocfl 7.1.0 and ocfl-java 2.2.3, and seen in thread dumps during the local test |
-| The time grows with the square of the file count | Measured locally |
+| The time grows with roughly the square of the file count | Follows from the source. Measured locally up to 2,000 files; from there to 2,800 it grew more slowly than that |
 | The patch and the caches help | Measured locally only: tiny files, and MinIO instead of S3 |
-| Dying in the window leaves S3 ahead of Fedora | Reproduced locally, once |
+| Dying in the window leaves S3 ahead of Fedora | Reproduced locally, with every file of the new version checked in S3 |
 | How much we'd save on real imports | **Not known.** It needs a run on dev (C4) |
 | Disk throughput limits the other phases | **Inferred** from the rates, not confirmed (C6) |
 
@@ -104,8 +105,9 @@ Fedora commits in this order:
 5. Emit events, release the locks, and answer the request.
 
 If Fedora stops during step 3, OCFL has the new version and Fedora's index doesn't. We tested this by
-killing a local Fedora 7.1.0 during that step, while it created a 1,000-file group. S3 held a complete `v1`; after a
-restart, Fedora answered 404 for the group.
+killing a local Fedora 7.1.0 during that step, while it created a 1,000-file group. S3 held a complete `v1`: all
+3,002 files in its inventory were there and matched their digests. After a restart, Fedora answered 404
+for the group. (`crash.py` checks both, and the result is in `results.jsonl`.)
 
 That is state 3 in the platform's
 [wedged Archival Group runbook](https://github.com/digirati-co-uk/digital-preservation/blob/main/docs/internals/wedged-archival-group.md).
@@ -138,11 +140,15 @@ script made the same requests as our importer, with tiny text files. The scripts
 - **"Patched"** is ocfl-java 2.2.3 with [PR 154](https://github.com/OCFL/ocfl-java/pull/154) applied.
 - **"Larger caches"** raises four Fedora cache sizes (C1) from their defaults of 512 and 1,024 entries
   to 100,000.
-- **At 1,000 files, a second round** ran the variants at the same time, so it is slower overall:
+- **The 2,800-file figure for "Patched, larger caches"** is from a second round, when variants ran side
+  by side. The rest of the table is from the first, which ran them one at a time.
+- **At 1,000 files, that second round** ran the variants at the same time, so it is slower overall:
   104 / 48 as released, 31 / 20 patched, and 16 / 12 patched with larger caches. The order is the same.
 
 What the results show:
-- **As released, doubling the files roughly quadruples the time.** Patched, it is close to linear.
+- **As released, doubling the files roughly quadruples the time,** up to 2,000 files. From 2,000 to
+  2,800 the commit took about 1.5 times as long, where a square would give 2. Patched, it is close to
+  linear.
 - **Caches alone don't shorten the risky window.** At 2,800 files, the part of the commit before the
   events took 104 s as released and 102 s with larger caches. Patched, it took 18 s.
 
@@ -180,16 +186,17 @@ C6 can happen at any time. C7 comes last, because the transfer isn't the largest
 
 All four are smaller than one large group, so a big commit pushes out entries it is about to need.
 
-- **Check that each name reaches Fedora unchanged.** Two contain hyphens and one contains an
-  underscore. Our bootstrap turns every underscore in an environment variable's name into a dot, so
-  `id_map` can't be set that way as it stands.
+- **Check that each name reaches Fedora unchanged.** One contains hyphens and one contains an
+  underscore. Our bootstrap turned every underscore in an environment variable's name into a dot, so
+  `id_map` couldn't be set that way.
+  [preservation-ops PR 103](https://github.com/uol-dlip/preservation-ops/pull/103) fixes that.
 - **Measure heap use** before and after, and choose sizes from that. 100,000 was only a test value.
 - **Done when** a large import on dev has been timed with and without the change, and heap use is
   recorded.
 
 ### C2. Stop reading the whole group back
 
-This is #515. After a commit, `ImportJobRunner` builds the whole Archival Group only to read its
+This is [#515](https://github.com/digirati-co-uk/digital-preservation/issues/515), done in [PR 592](https://github.com/digirati-co-uk/digital-preservation/pull/592). After a commit, `ImportJobRunner` builds the whole Archival Group only to read its
 version. `GetArchivalGroupVersion` already gets that from the OCFL inventory. Keep the existing check
 that the version changed.
 
@@ -224,7 +231,9 @@ follow the replies.
 finish the OCFL work first, then do the database work in one transaction, and to repair the database by
 reindexing if that fails. It isn't in 7.1.0. The final storage steps would still run before the database
 is updated, so they'd still be worth shortening. The plan covers a failed database transaction. Whether
-it would also cover Fedora stopping, as in section 3, isn't stated.
+it would also cover Fedora stopping, as in section 3, isn't stated. It also needs new work first: the same
+comment notes that Fedora can't yet reindex an OCFL object that is already in its database. So today it
+could repair a failed create, but not a failed update.
 
 **Done when** we know whether, and roughly when, a release might include them.
 
@@ -233,11 +242,17 @@ it would also cover Fedora stopping, as in section 3, isn't stated.
 Build an image from the official one, replacing only the `ocfl-java-core` jar, and run the large-deposit
 import. Section 6 covers how it should be built and checked.
 
-**Done when** we have phase timings to compare with section 2, and the stored objects have passed the
+**Compare it with a new baseline on dev,** not with section 2, which was Fedora 6.5.1. Take the baseline on
+7.1.0, after [PR 592](https://github.com/digirati-co-uk/digital-preservation/pull/592) is deployed. The [D4 proposal](012-files/d4-good-enough.md) says how.
+
+**The one-method fix** ([C3](https://github.com/digirati-co-uk/fcrepo-storage-ocfl/pull/1)) is a possible second run, not part of the plan. It's worth making if D4 comes out
+as "speed passes, risk not accepted", because it shortens only the risky window.
+
+**Done when** we have phase timings to compare with that baseline, and the stored objects have passed the
 checks in section 6.
 
 Fedora logs most of the phase boundaries only at `DEBUG`, for `org.fcrepo.kernel`. Turn that on for the
-measured runs.
+baseline and every measured run.
 
 ### C5. Decide how far the patch goes
 
@@ -245,8 +260,10 @@ See section 6 and decision D1.
 
 ### C6. Check disk throughput
 
-The checksum and upload phases both ran at about 130 to 140 MB/s. That is close to the default
-throughput of a gp3 volume, 125 MiB/s, and staged files are read from the volume in both phases.
+The upload ran at about 132 MB/s, which matches the default throughput of a gp3 volume (125 MiB/s, or
+131 MB/s). The checksum phase ran at about 140 MB/s, which is slightly over it. Both phases read the staged
+files from the volume. So the volume may be the limit, but it isn't the whole explanation: it may not be
+at the default, or some reads may come from memory.
 
 - **Confirm it first** with the volume's CloudWatch throughput metrics during a large commit.
 - **Raising the volume's throughput may not be enough.**
