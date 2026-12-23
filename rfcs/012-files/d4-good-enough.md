@@ -1,6 +1,6 @@
 # RFC 012, decision D4: what is good enough without a patched Fedora?
 
-*A proposal for decision D4 in [RFC 012](../012-fedora-commit-time.md), 23 December 2026. Not agreed yet: to be settled before the baseline import on dev.*
+*A proposal for decision D4 in [RFC 012](../012-fedora-commit-time.md), 23 December 2026. **Tom and Brian have [agreed the targets](https://github.com/digirati-co-uk/digital-preservation-docs/pull/113#issuecomment-7991651867)**, before the baseline import on dev. Still open: the largest group Leeds expects, and whether the risky window is accepted.*
 
 ## The proposal
 
@@ -17,7 +17,7 @@
 
 The test import is the one already used on dev: about 2,800 files and 38.7 GB. The 7.1.0 figures are from 10 December 2026, in the [staging capacity note](https://github.com/digirati-co-uk/digital-preservation/blob/main/docs/internals/fedora-staging-capacity.md). The 6.5.1 figures are in section 2 of the RFC.
 
-**These numbers are judgements.** Please change them if they look wrong, but before the baseline is run.
+**These numbers are judgements,** agreed before the baseline so that the results don't influence them.
 
 ## Why 10 minutes
 
@@ -73,8 +73,8 @@ For the test import it was 3 minutes 17 seconds, on Fedora 6.5.1. Only a patch s
 6. Record heap use throughout.
 7. If Leeds expect groups much larger than 2,800 files, add one import at that size. Small files will do, because the extra time depends on the number of files.
 
-## To agree
+## Agreed, and still open
 
-1. Is 10 minutes the right target?
-2. Is 5 minutes the right limit for the window?
-3. Who asks Leeds about group sizes, and about accepting the risk?
+- **Agreed:** 10 minutes for speed, and 5 minutes for the window.
+- **Open, for Leeds:** the largest group they expect. By the scaling above, the window reaches 5 minutes at about 3,500 files.
+- **Open, for Digirati and Leeds:** whether to accept the window, on the conditions above.
