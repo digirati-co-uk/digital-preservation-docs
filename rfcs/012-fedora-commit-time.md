@@ -309,7 +309,7 @@ into why. We haven't run Fedora's suite against this build.
 | **A. No patch.** Do C1, C2, C6 and C7, and wait for upstream | Official software only | The final storage steps, and most of the event cost, stay |
 | **B. PR 154 in our own image** | Fixes all three places at once. Tested locally. Replaces one jar | All the downsides above |
 | **C. A smaller patch of our own in Fedora:** fetch the object once in the final steps, and skip unused events | Smaller and easier to reason about. With C2, it covers the import's three costs | Changes two Fedora components. The first half is built and tested locally (C3). **The events half isn't.** Nobody else has reviewed either. Browsing wide containers stays slow |
-| **D. Limit how many files an import or a group may hold** | No Fedora change | Lets a software limit decide how collections are modelled. Splitting one group's import doesn't help much, since the cost follows the size of the whole group |
+| **D. Limit how many files an import or a group may hold** | No Fedora change | Lets a software limit decide how collections are modelled. Splitting one group's import would shorten each commit's window, but leaves extra OCFL versions and a part-imported group if a later commit fails (section 8) |
 
 **Proposed:** A now, with B on dev only (C4) to learn what it is worth on real data. Take B to test and
 production only if D1 is agreed, and only if upstream has no release coming that would arrive in
@@ -343,8 +343,11 @@ reasonable time.
 
 ## 8. What this doesn't change
 
-- **One transaction per import stays.** Smaller transactions would create extra OCFL versions, and each
-  would still pay for the size of the whole group.
+- **One transaction per import stays.** Splitting an import would help the commit, by less than it
+  might seem. The cost is the files changed times the files in the group, so ten equal commits would do
+  a little over half the work of one, and each commit's risky window would be at most a tenth as long.
+  (That's arithmetic, not a measurement.) But every commit adds an OCFL version, and if one fails
+  partway through, the group is left part-imported. That isn't worth it while the cost itself can be fixed.
 - **Fedora fetching the files itself stays shelved** (RFC 010 T12). It changes how bytes reach Fedora's
   staging disk, and does nothing for the commit.
 - **RFC 010A's idea of reading from a mounted file system deserves a fresh look later.**
@@ -365,5 +368,6 @@ reasonable time.
 ## 10. Corrections that follow from this
 
 - **RFC 010** described the end of the commit as database work. It is corrected on its own pull request.
-- **The platform's `docs/internals/fedora-staging-capacity.md`** still says so, and needs the same
-  correction. Its conclusions about staging space aren't affected.
+- **The platform's `docs/internals/fedora-staging-capacity.md`** said the same. It is corrected
+  in [digital-preservation PR 593](https://github.com/digirati-co-uk/digital-preservation/pull/593). Its
+  conclusions about staging space aren't affected.
