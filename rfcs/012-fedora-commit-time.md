@@ -171,7 +171,7 @@ What the results show:
 | C6 | Check whether disk throughput limits the commit | ops | No | No |
 | C7 | Make the writing phase faster and able to retry | platform (#445 and new) | No | No |
 
-**Suggested order:** C2 and C3 can start now. Then agree D4, take a baseline on dev and add one change at a time
+**Suggested order:** C2 and C3 can start now. Then, with D4's targets agreed, take a baseline on dev and add one change at a time
 (C1, then C4), so that each effect can be seen. C5 depends on C4's results and on what upstream says.
 C6 can happen at any time. C7 comes last, because the transfer isn't the largest cost.
 
@@ -360,8 +360,8 @@ reasonable time.
 - **D2. If so, option B or C?** *Proposed: B, because others have reviewed and tested it.*
 - **D3. Who would own the patched build,** and who checks for the release that replaces it?
 - **D4. What is good enough without a patch?** If C1, C2 and C6 bring large imports to an acceptable
-  time, the remaining argument for patching is the risky window. *Proposed: agree this before measuring.*
-  The [D4 proposal](012-files/d4-good-enough.md) suggests targets: for the 2,800-file test import, the
+  time, the remaining argument for patching is the risky window. *Targets agreed on 23 December 2026, before
+  measuring.* The [D4 page](012-files/d4-good-enough.md) gives them: for the 2,800-file test import, the
   commit returns within 10 minutes of the last file reaching S3, and the risky window is judged
   separately. **It depends on the largest group Leeds expects, which we don't know yet.**
 

@@ -75,7 +75,7 @@ So for (b) and (c), the realistic in-house route is option C on dev. C4 tests PR
 - **D1:** Should a patched Fedora run beyond dev? Leeds should be involved. *Proposed: not yet.*
 - **D2:** If so, use PR 154, or our own smaller patch? *Proposed: PR 154.*
 - **D3:** Who owns the patched build?
-- **D4:** What counts as good enough without the patch? *Proposed: agree this before measuring.*
+- **D4:** What counts as good enough without the patch? *Targets agreed on 23 Dec: see the [D4 page](d4-good-enough.md). Still open: the largest group Leeds expects, and accepting the risky window.*
 
 ## Docs to correct
 
