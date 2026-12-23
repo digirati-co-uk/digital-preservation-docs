@@ -15,7 +15,9 @@ long.
 - **For a group with thousands of files, most of the commit isn't moving bytes.** It is one software
   inefficiency, met several times over. To read one file from an OCFL object, Fedora's storage library
   (ocfl-java) first builds a map of every file in the object. Fedora does that for each resource in
-  turn, so the time grows with the square of the number of files.
+  turn, so the time grows with the square of the number of files when a group is
+  created or mostly rewritten. (It's the number of files changed times the number in the group, so a small
+  update to a large group is quick.)
 - **It is a reliability problem as well as a slow one.** Part of this work happens after S3 has the
   new version but before Fedora's database commits. If Fedora dies in that window, the Archival Group
   needs a manual repair.
@@ -198,6 +200,11 @@ to validate it. Check what that step needs, and whether the inventory can answer
 
 ### C3. Work with upstream
 
+**All three were raised by 23 December 2026:** the first in a
+[comment on ocfl-java PR 154](https://github.com/OCFL/ocfl-java/pull/154#issuecomment-7949256491), the
+other two in [fcrepo issue 2408](https://github.com/fcrepo/fcrepo/issues/2408). What's left is to
+follow the replies.
+
 - **ocfl-java:** add our measurements to [issue 153](https://github.com/OCFL/ocfl-java/issues/153) and
   PR 154. The discussion there is mostly about reads. That the same cost falls inside a commit, before
   the database commits, is a stronger argument.
@@ -208,8 +215,14 @@ to validate it. Check what that step needs, and whether the inventory can answer
 - **fcrepo:** propose a way not to build events when nothing is listening. Fedora already has
   `Transaction.suppressEvents()`, but only its reindexer calls it.
 
-**Done when** all three are raised upstream, and we know whether, and roughly when, a release might
-include them.
+**A Fedora plan to watch:** in April 2026 Fedora's maintainers agreed, on
+[FCREPO-3971](https://fedora-repository.atlassian.net/browse/FCREPO-3971?focusedCommentId=28716), to
+finish the OCFL work first, then do the database work in one transaction, and to repair the database by
+reindexing if that fails. It isn't in 7.1.0. The final storage steps would still run before the database
+is updated, so they'd still be worth shortening. The plan covers a failed database transaction. Whether
+it would also cover Fedora stopping, as in section 3, isn't stated.
+
+**Done when** we know whether, and roughly when, a release might include them.
 
 ### C4. Try a patched Fedora on dev
 
