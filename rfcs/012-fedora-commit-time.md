@@ -247,7 +247,8 @@ Build an image from the official one, replacing only the `ocfl-java-core` jar, a
 import. Section 6 covers how it should be built and checked.
 
 **Compare it with a new baseline on dev,** not with section 2, which was Fedora 6.5.1. Take the baseline on
-7.1.0, after [PR 592](https://github.com/digirati-co-uk/digital-preservation/pull/592) is deployed. The [D4 proposal](012-files/d4-good-enough.md) says how.
+7.1.0, after [PR 592](https://github.com/digirati-co-uk/digital-preservation/pull/592) is deployed. The [D4 page](012-files/d4-good-enough.md#the-baseline-23-december-2026) has that baseline, taken on
+23 December 2026.
 
 **The one-method fix** ([C3](https://github.com/digirati-co-uk/fcrepo-storage-ocfl/pull/1)) is a possible second run, not part of the plan. It's worth making if D4 comes out
 as "speed passes, risk not accepted", because it shortens only the risky window.
@@ -367,7 +368,9 @@ reasonable time.
   time, the remaining argument for patching is the risky window. *Targets agreed on 23 December 2026, before
   measuring.* The [D4 page](012-files/d4-good-enough.md) gives them: for the 2,800-file test import, the
   commit returns within 10 minutes of the last file reaching S3, and the risky window is judged
-  separately. **It depends on the largest group Leeds expects, which we don't know yet.**
+  separately. In the baseline on dev, with the default caches, that took about 14 and a half
+  minutes, so C1 has to make up the difference. **It also depends on the largest group Leeds expects,
+  which we don't know yet.**
 
 ## 8. What this doesn't change
 
