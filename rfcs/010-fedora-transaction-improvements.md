@@ -435,7 +435,7 @@ Checked against our code:
 
 | 7.x change | Effect on us |
 |---|---|
-| JSON-LD now defaults to the *expanded* form (fcrepo#2274) | None. `RequestX.ForJsonLd` always asks for the compacted profile explicitly |
+| JSON-LD now defaults to the *expanded* form (fcrepo#2274) | **Needed a code change ([#495](https://github.com/digirati-co-uk/digital-preservation/issues/495)).** `RequestX.ForJsonLd` always asks for the compacted profile, but 7.x compacts it differently: prefixes only, where 6.5.1 defined a term for each property. Without a fix, every import failed and no Archival Group could be read. Fixed in [#545](https://github.com/digirati-co-uk/digital-preservation/pull/545) and [#553](https://github.com/digirati-co-uk/digital-preservation/pull/553), which read both versions' output |
 | Deprecated `Content-Disposition` headers removed (FCREPO-4017) | None found. We don't read them, and our `WithContentDisposition` helper is unused |
 | Extra triples: `fedora:hasParent`, and membership and containment from inbound references; RDF types deduplicated | Probably none: our converters read specific properties. The e2e suite and T14's checks should confirm it |
 | Health check path `fcr:systeminfo` | Still present (`FedoraSystemInfo`) |
