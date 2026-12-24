@@ -72,11 +72,11 @@ Three editable fields, saved together with the **Update properties** button at t
 
 | Field | Notes |
 |---|---|
-| **Archival Group** | The path of the object, below the repository root: `digitised/manuscripts/ms-342`, not a full URL. You can paste a full URL or a `/browse/…` path and the form will tidy it up. Once the object exists this becomes read-only unless you click **Edit** beside it, which you should need only if it was set wrongly. |
+| **Archival Group** | The path of the object, below the repository root: `digitised/manuscripts/ms-342`, not a full URL. It must be inside a folder: an object can't sit directly at the repository root. You can paste a full URL or a `/browse/…` path and the form will tidy it up. Once the object exists this becomes read-only unless you click **Edit** beside it, which you should need only if it was set wrongly. |
 | **Archival Group Name** | The object's title. Needed when the import job will *create* the object; an update runs without one. |
 | **Deposit Note** | Free text, for you and your colleagues. |
 
-If you type a path that the platform cannot accept, a warning appears beneath the field when the page reloads — the API is asked to validate the path, and its answer is shown verbatim.
+Some paths are refused when you save, and nothing on the deposit changes: one directly at the repository root, one with characters that are not allowed, one that another active deposit already has, or one where something other than an Archival Group already exists. If the path is saved but the platform still could not create an object there, a warning appears beneath the field when the page reloads — the API is asked to validate the path, and its answer is shown verbatim.
 
 The whole form is disabled when the deposit cannot be worked on: when it is locked by somebody else, when it is no longer active, or while it is exporting.
 

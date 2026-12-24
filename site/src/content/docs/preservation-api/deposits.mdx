@@ -119,6 +119,7 @@ If you supply `archivalGroup`, it is validated before anything is created:
 | Condition | Response |
 |---|---|
 | The path contains characters not permitted in the repository | `400 Bad Request` |
+| The path is directly at the repository root, not inside a Container. This applies even if there is already an Archival Group there | `400 Bad Request` |
 | Another **active** Deposit already exists for that Archival Group | `409 Conflict` |
 | Something exists at that path but is not an Archival Group (a Container, say) | `409 Conflict` |
 | Nothing exists at that path | Fine — the Deposit will create it (`archivalGroupExists` is false) |

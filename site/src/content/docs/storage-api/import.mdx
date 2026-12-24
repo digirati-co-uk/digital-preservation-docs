@@ -97,7 +97,7 @@ The body is an [Import Job Result](#import-job-results) with `status: "waiting"`
 
 | Status | Meaning |
 |---|---|
-| `400` | The body could not be read as an Import Job, or fails a check made before anything is queued: no `lastModifiedBy`, so the API cannot attribute the work; no `archivalGroup`, or one that is not a path under the repository root; or a Container or Binary whose `id` is missing, contains a `#` fragment, or does not lie inside the job's Archival Group. |
+| `400` | The body could not be read as an Import Job, or fails a check made before anything is queued: no `lastModifiedBy`, so the API cannot attribute the work; no `archivalGroup`, or one that is not a path inside a Container under the repository root; or a Container or Binary whose `id` is missing, contains a `#` fragment, or does not lie inside the job's Archival Group. |
 | `409` | There is already an active Import Job for this Archival Group. Only one at a time. |
 
 Beyond those checks the API accepts the job and validates the rest of it when it runs, so other problems with a job's *contents* - a Container name that is not a valid slug, a missing digest, an `isUpdate` that does not match what is there - arrive on the result as `completedWithErrors` rather than as an HTTP error.
@@ -152,7 +152,7 @@ Asks whether an Archival Group can be created or edited at this path, without su
 | Status | Meaning |
 |---|---|
 | `200` | Either nothing is there and the path is usable, or there is already an Archival Group there (which you may update with `isUpdate`). |
-| `400` | The last path segment is not a valid slug. |
+| `400` | The last path segment is not a valid slug, or the path is directly at the repository root. An Archival Group must be inside a Container, whether it is new or already there. |
 | `409` | Something is in the way: a resource that is not an Archival Group at this path, or an ancestor that is not a plain Container. |
 | `410` | A tombstone - something used to be here and has been deleted but not purged. Nothing can be created until it is. |
 
